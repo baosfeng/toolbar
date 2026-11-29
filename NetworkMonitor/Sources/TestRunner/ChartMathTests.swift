@@ -117,5 +117,23 @@ func runChartMathTests() {
                                     maximum: nil, gap: 2, maxWidth: 32, minWidth: 3)
     assertEqual(narrow[0].width, 3, "挤不下时柱宽不低于下限")
 
+    // 16. 额度柱图口径：7 根封顶不成胖方块、10 根均分填满（24h / 7d / 30d 三档柱数不同）
+    let billingPlot = CGRect(x: 0, y: 0, width: 260, height: 76)
+    let weekBars = ChartMath.barRects(values: Array(repeating: 10.0, count: 7), in: billingPlot,
+                                      maximum: 10, gap: 2, maxWidth: 32, minWidth: 3, hidesZero: true)
+    assertEqual(weekBars[0].width, 32, "7 根封顶在 32pt（均分 35.4pt 会成胖方块）")
+    let weekSpan = weekBars[6].maxX - weekBars[0].minX
+    assertEqual(abs(weekBars[0].minX - (billingPlot.width - weekSpan) / 2) < 0.001, true,
+                "封顶后整组水平居中")
+    let dayBars = ChartMath.barRects(values: Array(repeating: 10.0, count: 8), in: billingPlot,
+                                     maximum: 10, gap: 2, maxWidth: 32, minWidth: 3, hidesZero: true)
+    assertEqual(abs(dayBars[0].width - 30.75) < 0.001, true,
+                "24h 8 根按可用宽均分（30.75pt，未触发上限）")
+    assertEqual(abs(dayBars[7].maxX - billingPlot.maxX) < 0.001, true, "24h 8 根横向填满绘图区")
+    let monthBars = ChartMath.barRects(values: Array(repeating: 10.0, count: 10), in: billingPlot,
+                                       maximum: 10, gap: 2, maxWidth: 32, minWidth: 3, hidesZero: true)
+    assertEqual(abs(monthBars[0].width - 24.2) < 0.001, true, "10 根按可用宽均分（24.2pt 仍可分辨）")
+    assertEqual(abs(monthBars[9].maxX - billingPlot.maxX) < 0.001, true, "10 根横向填满绘图区")
+
     print("✅ ChartMath 图表几何 works")
 }

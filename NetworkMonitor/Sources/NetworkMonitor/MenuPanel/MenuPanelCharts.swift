@@ -1,13 +1,16 @@
 import AppKit
-import NetworkMonitorCore
 import NetworkMonitorDesign
 
 // MARK: - 近 6 日流量柱状图
 
-/// 近 N 日下行流量柱状图 — 自绘 NSView（不引入任何第三方图表依赖）
+/// 近 N 日下行流量柱状图 — 业务只给语义数据，绘制交给 `ChartView`
 ///
 /// 结构（自上而下）：数值（9pt 等宽）→ 柱体（圆角 2pt，今天用强调色）→ 日期（9pt 等宽）。
-/// 柱高按相对最大值归一化，数据全 0 时保留最小可见高度，避免「空图看着像坏了」。
+/// 两条标签带的高度把「文字行 + 与柱体的间隙」一次给清（12 + 4 / 6 + 12），
+/// 与改前手绘的落点一致；柱体区高度由调用方按版式预算给（网络页 40pt、其余默认 56pt）。
+///
+/// 绘制本身已收口到 `ChartView`：归一化、最小可见高度、悬停命中与气泡、位图缓存都在基础层，
+/// 这里只把「语义数据 + 主题色」翻译成一份 `ChartSpec`。
 final class MenuPanelBarsView: NSView {
 
     /// 单根柱子
@@ -36,7 +39,7 @@ final class MenuPanelBarsView: NSView {
     var bars: [Bar] = [] {
         didSet {
             guard bars != oldValue else { return }
-            needsDisplay = true
+            applySpec()
         }
     }
 
@@ -44,18 +47,29 @@ final class MenuPanelBarsView: NSView {
     var columnGap: CGFloat = 8 {
         didSet {
             guard columnGap != oldValue else { return }
-            needsDisplay = true
+            applySpec()
         }
     }
 
-    /// 数值行高度
+    /// 数值行高度（9pt 等宽字体的行高）
     private static let valueRowHeight: CGFloat = 12
     /// 日期行高度
     private static let labelRowHeight: CGFloat = 12
+    /// 数值行与柱体之间的间隙
+    private static let topGap: CGFloat = 4
+    /// 柱体与日期行之间的间隙
+    private static let bottomGap: CGFloat = 6
     /// 单柱最大宽度（只有 1-2 天数据时不把整行撑满）
     private static let maxColumnWidth: CGFloat = 44
+    /// 有数据就看得见的最小柱高
+    private static let minBarHeight: CGFloat = 2
     /// 柱体区默认最大高度（额度页 / Token 页用满高）
     private static let defaultBarAreaHeight: CGFloat = 56
+
+    /// 柱体上方的标签带高度（数值行 + 间隙）
+    private static var topBandHeight: CGFloat { valueRowHeight + topGap }
+    /// 柱体下方的标签带高度（间隙 + 日期行）
+    private static var bottomBandHeight: CGFloat { bottomGap + labelRowHeight }
 
     /// 本实例的柱体区高度
     ///
@@ -63,177 +77,107 @@ final class MenuPanelBarsView: NSView {
     /// 才不触发外框滚动；高度因此做成实例参数，默认值保持原有 56pt。
     private let barAreaHeight: CGFloat
 
-    /// 当前悬停柱下标（nil = 未悬停）
-    private var hoveredIndex: Int?
-    private var trackingAreaRef: NSTrackingArea?
-
-    override var isFlipped: Bool { true }
+    /// 图表内核（几何 / 缓存 / 悬停气泡都在它内部，见 docs/设计/基础设施-图表.md）
+    private let chart = ChartView()
 
     init(barAreaHeight: CGFloat = defaultBarAreaHeight) {
         self.barAreaHeight = barAreaHeight
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: Self.valueRowHeight + barAreaHeight
-                                    + Self.labelRowHeight + 8),
+            heightAnchor.constraint(equalToConstant: Self.topBandHeight + barAreaHeight
+                                    + Self.bottomBandHeight),
         ])
         setAccessibilityRole(.group)
         setAccessibilityLabel("近 6 日下行流量")
+        installChart()
+        applySpec()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override func draw(_ dirtyRect: NSRect) {
-        guard !bars.isEmpty else { return }
-        let layout = columnLayout(for: bars.count)
-        let barAreaTop = Self.valueRowHeight + 4
-        let barBottom = barAreaTop + barAreaHeight
-        let ratios = MenuPanelMetrics.barRatios(values: bars.map(\.value))
-
-        for (index, bar) in bars.enumerated() {
-            let x = layout.leftInset + CGFloat(index) * (layout.width + columnGap)
-            let centerX = x + layout.width / 2
-            let isHovered = index == hoveredIndex
-
-            // 数值（柱顶上方居中；悬停柱也显示）
-            let valueAttributes: [NSAttributedString.Key: Any] = [
-                .font: MenuPanelStyle.smallValueFont,
-                .foregroundColor: (bar.isToday || isHovered)
-                    ? MenuPanelStyle.accentColor : NSColor.tertiaryLabelColor,
-            ]
-            let valueText = bar.valueText as NSString
-            let valueSize = valueText.size(withAttributes: valueAttributes)
-            // 贴边钳制：最右桶的数值文案不会被画布裁掉
-            let valueX = min(max(0, centerX - valueSize.width / 2), max(0, bounds.width - valueSize.width))
-            valueText.draw(at: NSPoint(x: valueX, y: 0), withAttributes: valueAttributes)
-
-            // 柱体：相对最大值归一化，最小 2pt 保证「有数据就一定看得见」；悬停柱用强调色
-            let ratio = ratios[index]
-            let height = max(2, barAreaHeight * CGFloat(ratio))
-            let barRect = NSRect(x: x, y: barBottom - height, width: layout.width, height: height)
-            // 悬停柱用满色强调，今天用 75% 强调色，普通柱 24% 前景色
-            let fillColor: NSColor = isHovered
-                ? MenuPanelStyle.accentColor
-                : (bar.isToday ? MenuPanelStyle.accentColor.withAlphaComponent(0.75) : MenuPanelStyle.barColor)
-            fillColor.setFill()
-            NSBezierPath(roundedRect: barRect, xRadius: 2, yRadius: 2).fill()
-
-            // 日期（底部居中）
-            let labelAttributes: [NSAttributedString.Key: Any] = [
-                .font: MenuPanelStyle.smallValueFont,
-                .foregroundColor: (bar.isToday || isHovered)
-                    ? MenuPanelStyle.accentColor : NSColor.secondaryLabelColor,
-            ]
-            let label = bar.label as NSString
-            let labelSize = label.size(withAttributes: labelAttributes)
-            let labelX = min(max(0, centerX - labelSize.width / 2), max(0, bounds.width - labelSize.width))
-            label.draw(at: NSPoint(x: labelX, y: barBottom + 6), withAttributes: labelAttributes)
-        }
-
-        // 悬停提示气泡最后绘制，保证盖在柱体与数值之上
-        if let hoveredIndex, bars.indices.contains(hoveredIndex) {
-            let bar = bars[hoveredIndex]
-            if let detail = bar.detail ?? (bar.valueText.isEmpty ? nil : bar.valueText) {
-                drawTooltip(detail, barIndex: hoveredIndex, layout: layout,
-                            barBottom: barBottom, ratios: ratios)
-            }
-        }
+    /// 内核铺满本视图（高度由本视图的约束决定）
+    private func installChart() {
+        chart.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(chart)
+        NSLayoutConstraint.activate([
+            chart.leadingAnchor.constraint(equalTo: leadingAnchor),
+            chart.trailingAnchor.constraint(equalTo: trailingAnchor),
+            chart.topAnchor.constraint(equalTo: topAnchor),
+            chart.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
     }
 
-    // MARK: - 悬停交互
-
-    /// 柱布局（宽 + 左侧留白），draw 与命中测试共用
-    private func columnLayout(for count: Int) -> (width: CGFloat, leftInset: CGFloat) {
-        let n = CGFloat(count)
-        let available = max(1, (bounds.width - columnGap * (n - 1)) / n)
-        let width = min(Self.maxColumnWidth, available)
-        let groupWidth = width * n + columnGap * (n - 1)
-        return (width, max(0, (bounds.width - groupWidth) / 2))
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let trackingAreaRef { removeTrackingArea(trackingAreaRef) }
-        let area = NSTrackingArea(rect: bounds,
-                                  options: [.mouseEnteredAndExited, .mouseMoved,
-                                            .activeInKeyWindow, .inVisibleRect],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        trackingAreaRef = area
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        updateHover(at: convert(event.locationInWindow, from: nil))
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        guard hoveredIndex != nil else { return }
-        hoveredIndex = nil
-        needsDisplay = true
-    }
-
-    /// 命中测试：落在柱体区（数值行以下）且在该柱宽度内才高亮
-    private func updateHover(at point: NSPoint) {
-        guard !bars.isEmpty, bounds.contains(point), point.y >= Self.valueRowHeight else {
-            guard hoveredIndex != nil else { return }
-            hoveredIndex = nil
-            needsDisplay = true
+    /// 把「柱数据 + 主题色」翻译成声明（今天 75% 强调色，悬停柱由气泡态取满色强调）
+    private func applySpec() {
+        guard !bars.isEmpty else {
+            chart.spec = .empty
             return
         }
-        let layout = columnLayout(for: bars.count)
-        let step = layout.width + columnGap
-        let index = Int((point.x - layout.leftInset) / step)
-        let columnStart = layout.leftInset + CGFloat(index) * step
-        let inColumn = index >= 0 && index < bars.count
-            && point.x >= columnStart && point.x <= columnStart + layout.width
-        let newValue = inColumn ? index : nil
-        guard newValue != hoveredIndex else { return }
-        hoveredIndex = newValue
-        needsDisplay = true
-    }
-
-    /// 悬停气泡：深色底 + 反色文字，贴边自动钳制
-    private func drawTooltip(_ text: String, barIndex: Int,
-                             layout: (width: CGFloat, leftInset: CGFloat),
-                             barBottom: CGFloat, ratios: [Double]) {
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: MenuPanelStyle.smallValueFont,
-            .foregroundColor: NSColor.windowBackgroundColor,
-        ]
-        let textSize = (text as NSString).size(withAttributes: attributes)
-        let padding: CGFloat = 4
-        let width = textSize.width + padding * 2
-        let height = textSize.height + 2
-        let centerX = layout.leftInset + CGFloat(barIndex) * (layout.width + columnGap) + layout.width / 2
-        let barHeight = max(2, barAreaHeight * CGFloat(ratios[barIndex]))
-        let barTop = barBottom - barHeight
-        let x = min(max(0, centerX - width / 2), max(0, bounds.width - width))
-        let y = max(0, barTop - height - 4)
-        let rect = NSRect(x: x, y: y, width: width, height: height)
-        MenuPanelStyle.dynamicLabel(alpha: 0.92).setFill()
-        NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
-        (text as NSString).draw(at: NSPoint(x: rect.minX + padding, y: rect.minY + 1),
-                                withAttributes: attributes)
+        chart.spec = ChartSpec(
+            kind: .bars,
+            values: bars.map { Double($0.value) },
+            highlightIndex: bars.firstIndex(where: \.isToday),
+            barColors: bars.map {
+                $0.isToday ? MenuPanelStyle.accentColor.withAlphaComponent(0.75) : MenuPanelStyle.barColor
+            },
+            labels: ChartSpec.Labels(top: bars.map(\.valueText),
+                                     bottom: bars.map(\.label),
+                                     topHeight: Self.topBandHeight,
+                                     bottomHeight: Self.bottomBandHeight),
+            hover: ChartSpec.Hover(
+                tooltips: bars.map { $0.detail ?? $0.valueText },
+                visual: .bubble(background: MenuPanelStyle.dynamicLabel(alpha: 0.92),
+                                text: .windowBackgroundColor),
+                usesSystemToolTip: false
+            ),
+            barGap: columnGap,
+            barMaxWidth: Self.maxColumnWidth,
+            barMinHeight: Self.minBarHeight,
+            style: .init(line: MenuPanelStyle.accentColor,
+                         bar: MenuPanelStyle.barColor,
+                         barHighlight: MenuPanelStyle.accentColor,
+                         barCorner: 2,
+                         labelFont: MenuPanelStyle.smallValueFont,
+                         labelColor: .tertiaryLabelColor,
+                         labelHighlight: MenuPanelStyle.accentColor),
+            animation: 0
+        )
     }
 }
 
 // MARK: - 速率迷你折线（sparkline）
 
-/// 速率趋势迷你折线 — 60 个 1 秒采样点，直接画折线（不引入图表库）
+/// 速率趋势迷你折线 — 60 个 1 秒采样点；绘制交给 `ChartView` 的 `.sparkline`
+///
+/// 内缩 1.5pt（线宽 1.5 时贴边不裁掉半个像素）；全 0 序列贴中线，
+/// 否则折线贴在底部看不见 —— 两条口径都由 `ChartSpec` 声明。
 final class MenuPanelSparklineView: NSView {
 
     /// 采样值（越靠后越新）
     var values: [Double] = [] {
-        didSet { needsDisplay = true }
+        didSet {
+            guard values != oldValue else { return }
+            applySpec()
+        }
     }
 
     /// 折线颜色（下行绿 / 上行橙）
     var lineColor: NSColor = MenuPanelStyle.downColor {
-        didSet { needsDisplay = true }
+        didSet { applySpec() }
     }
 
-    /// 折线高度（宽度不再写死）
+    /// 折线宽度（固定 1.5pt）与内缩（1.5pt：贴边不裁掉半个像素）
+    private static let lineWidth: CGFloat = 1.5
+    private static let plotInset: CGFloat = 1.5
+    /// 全 0 序列贴的比率（中线），避免折线贴在底部看不见
+    private static let zeroRatio: CGFloat = 0.5
+
+    /// 图表内核
+    private let chart = ChartView()
+
+    /// 折线高度（宽度由外部约束给）
     ///
     /// 改前宽度写死 84pt、外面靠弹性 spacer 撑开，两条折线各占一小段、中间留下大块空白；
     /// 现在宽度由外部约束给（整行剩余宽），高度也由调用方按版式预算给，
@@ -250,34 +194,32 @@ final class MenuPanelSparklineView: NSView {
         ])
         setAccessibilityRole(.image)
         setAccessibilityLabel("速率趋势")
+        installChart()
+        applySpec()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override var isFlipped: Bool { true }
+    /// 内核铺满本视图
+    private func installChart() {
+        chart.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(chart)
+        NSLayoutConstraint.activate([
+            chart.leadingAnchor.constraint(equalTo: leadingAnchor),
+            chart.trailingAnchor.constraint(equalTo: trailingAnchor),
+            chart.topAnchor.constraint(equalTo: topAnchor),
+            chart.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
 
-    override func draw(_ dirtyRect: NSRect) {
-        guard values.count >= 2 else { return }
-        let maxValue = values.max() ?? 0
-        let inset: CGFloat = 1.5
-        let width = bounds.width - inset * 2
-        let height = bounds.height - inset * 2
-        let step = width / CGFloat(values.count - 1)
-
-        let path = NSBezierPath()
-        path.lineWidth = 1.5
-        path.lineJoinStyle = .round
-        path.lineCapStyle = .round
-
-        for (index, value) in values.enumerated() {
-            // 最大值归一化为顶部；全 0 时贴中线，避免折线贴在底部看不见
-            let normalized = maxValue > 0 ? value / maxValue : 0.5
-            let point = NSPoint(x: inset + CGFloat(index) * step,
-                                y: inset + height * CGFloat(1 - normalized))
-            if index == 0 { path.move(to: point) } else { path.line(to: point) }
-        }
-        lineColor.setStroke()
-        path.stroke()
+    /// 把「采样序列 + 语义色」翻译成声明
+    private func applySpec() {
+        chart.spec = ChartSpec(kind: .sparkline,
+                               values: values,
+                               zeroRatio: Self.zeroRatio,
+                               style: .init(line: lineColor,
+                                            lineWidth: Self.lineWidth,
+                                            plotInset: Self.plotInset))
     }
 }

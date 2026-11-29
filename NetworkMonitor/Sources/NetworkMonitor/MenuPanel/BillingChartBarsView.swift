@@ -7,16 +7,13 @@ import NetworkMonitorUI
 
 /// 跨 provider 汇总柱图 —— 自基线向上生长的实心柱，4 条水平网格 + 左侧刻度
 ///
-/// 从 BillingChartRows.swift 拆出（几何口径已下沉到 NetworkMonitorUI 的
-/// `BillingChartGeometry`，本文件只做绘制与鼠标命中）。
+/// 几何口径在 NetworkMonitorUI 的 `BillingChartGeometry`（刻度文案 / 网格档位 / 悬停文案），
+/// 绘制与悬停收口到设计系统的 `ChartView`：本文件只把「图表点 + 指标语义色」翻译成 `ChartSpec`。
 ///
-/// 改造前后差异（每条都有实测依据，见 docs 调研 6.3）：
-/// - 改造前每根柱先画满高轨道再叠填充，视觉是「一排灰框 + 顶部一小截色」，低值柱悬空；
-///   现在没有轨道，只有一条基线，柱从基线长上来，读法与其他柱状图一致。
-/// - 改造前无刻度、无网格，柱之间只能比高矮、读不出绝对量；现在 4 条网格 + 左侧刻度
-///   （峰值 / 3 档中点），刻度与柱高共用同一个归一化基准。
-/// - 改造前当前柱用文本强调色 `accentText`（与其余柱不同色系）；现在统一用图表语义色，
-///   当前柱靠不透明度区分（其余 0.72、当前与悬停 1.0），不加花哨动效。
+/// 三条读数口径不变（依据见 docs 调研 6.3）：
+/// - 只有一条基线、没有满高轨道，柱从基线长上来，读法与其他柱状图一致；
+/// - 4 条网格 + 左侧刻度（峰值 / 3 档中点），刻度与柱高共用同一个归一化基准；
+/// - 当前柱靠不透明度区分（其余 0.72、当前与悬停 1.0），颜色只取指标语义色。
 @MainActor
 final class BillingChartBarsView: NSView {
 
@@ -24,8 +21,12 @@ final class BillingChartBarsView: NSView {
     private var metric: BillingChartAggregate.Metric = .requests
     private var granularity: BillingGranularity = .day
     private var fillColor: NSColor = PaneCardStyle.uncachedColor
-    private var hoveredIndex: Int?
-    private var trackingAreaRef: NSTrackingArea?
+
+    /// 图表内核（归一化 / 网格 / 刻度 / 悬停 / 位图缓存都在它内部）
+    private let chart = ChartView()
+
+    /// 刻度栏最小宽度（窄刻度不白占宽度；量宽由 ChartView 按最长标签算）
+    private static let minimumGutter: CGFloat = 20
 
     /// 非当前柱的不透明度 —— 只差一层，够分辨又不刺眼
     static let restingAlpha: CGFloat = 0.72
@@ -37,12 +38,23 @@ final class BillingChartBarsView: NSView {
         translatesAutoresizingMaskIntoConstraints = false
         setAccessibilityRole(.group)
         setAccessibilityLabel("用量柱状图")
+        installChart()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override var isFlipped: Bool { true }
+    /// 内核铺满本视图
+    private func installChart() {
+        chart.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(chart)
+        NSLayoutConstraint.activate([
+            chart.leadingAnchor.constraint(equalTo: leadingAnchor),
+            chart.trailingAnchor.constraint(equalTo: trailingAnchor),
+            chart.topAnchor.constraint(equalTo: topAnchor),
+            chart.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
 
     /// 一帧数据
     ///
@@ -60,139 +72,69 @@ final class BillingChartBarsView: NSView {
         self.granularity = granularity
         self.fillColor = fillColor
         updateAccessibility()
-        needsDisplay = true
+        applySpec()
     }
 
     override var intrinsicContentSize: NSSize {
         NSSize(width: NSView.noIntrinsicMetric, height: Self.defaultHeight)
     }
 
-    // MARK: - 几何
-
-    /// 是否画左侧刻度栏（矮图不画：44pt 的二级页柱区里刻度会压住柱子）
-    private var showsScale: Bool { bounds.height >= BillingChartGeometry.scaleMinHeight }
-
-    /// 本帧的网格档位（大图 4 条、小图 2 条）
-    private var gridFractions: [CGFloat] {
-        BillingChartGeometry.gridFractions(forHeight: bounds.height)
+    /// 刻度档位与刻度栏取决于本视图高度，布局完成后重译一次（同一声明不会重复绘制）
+    override func layout() {
+        super.layout()
+        applySpec()
     }
 
-    /// 刻度栏宽度 = 最长刻度标签宽 + 4pt 间隙（下限 20pt）
-    ///
-    /// 量文字必须在视图层（UI 库不 import AppKit），「画哪几个值」仍由纯函数给。
-    var scaleGutter: CGFloat {
-        guard showsScale else { return 0 }
-        let font = PaneCardStyle.axisFont
-        let widest = gridFractions
-            .map { BillingChartGeometry.tickLabel(peak: peak, fraction: $0, metric: metric) }
-            .map { DrawnTextRun(string: $0, font: font, color: PaneCardStyle.tertiaryText).width() }
-            .max() ?? 0
-        return max(20, (widest + 4).rounded(.up))
-    }
-
-    /// 绘图区（左侧让出刻度栏）
-    var plotRect: NSRect {
-        let gutter = scaleGutter
-        return NSRect(x: bounds.minX + gutter, y: bounds.minY,
-                      width: max(1, bounds.width - gutter), height: bounds.height)
-    }
+    // MARK: - 声明翻译
 
     /// 归一化基准 = 单桶峰值（与刻度同一基准）
     private var peak: Double { max(points.map(\.value).max() ?? 0, 0) }
 
-    /// 当前这一帧的柱矩形（命中断言与 draw 共用同一份）
-    private var columns: [BillingChartGeometry.Column] {
-        BillingChartGeometry.columns(points, in: plotRect)
-    }
-
-    // MARK: - 绘制
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard !points.isEmpty, bounds.width > 0 else { return }
-        let plot = plotRect
-        drawGrid(in: plot)
-        drawBaseline(in: plot)
-        for column in columns where column.bar.height > 0 {
-            let highlighted = column.isCurrent || column.index == hoveredIndex
-            DrawnInk.fill(column.bar, radius: BillingChartGeometry.barRadius,
-                          color: fillColor.withAlphaComponent(highlighted ? 1 : Self.restingAlpha))
-        }
-    }
-
-    /// 水平网格 + 左侧刻度（与柱高同一基准，不另算一套）
-    private func drawGrid(in plot: NSRect) {
-        let fractions = gridFractions
-        let line = NSBezierPath()
-        for fraction in fractions {
-            let y = BillingChartGeometry.gridLineY(fraction: fraction, in: plot)
-            line.move(to: NSPoint(x: plot.minX, y: y))
-            line.line(to: NSPoint(x: plot.maxX, y: y))
-        }
-        line.lineWidth = 1
-        line.setLineDash([2, 3], count: 2, phase: 0)
-        PaneCardStyle.gridLine.setStroke()
-        line.stroke()
-
-        guard showsScale else { return }
-        let font = PaneCardStyle.axisFont
-        for fraction in fractions {
-            let text = BillingChartGeometry.tickLabel(peak: peak, fraction: fraction, metric: metric)
-            let run = DrawnTextRun(string: text, font: font, color: PaneCardStyle.tertiaryText)
-            let y = BillingChartGeometry.gridLineY(fraction: fraction, in: plot)
-            // 上下都夹进绘图区：顶档与底档的字不出框（顶档越出会压住卡头那行说明）
-            let top = min(max(y - run.lineHeight / 2, 0), max(bounds.height - run.lineHeight, 0))
-            run.draw(in: CGRect(x: bounds.minX, y: top,
-                                width: max(plot.minX - bounds.minX - 4, 1),
-                                height: run.lineHeight), alignment: .right)
-        }
-    }
-
-    /// 基线（1pt 实线）—— 没有它柱就是悬空的色块，这正是「不像柱状图」的主因
-    private func drawBaseline(in plot: NSRect) {
-        PaneCardStyle.ghostColor.setFill()
-        CGRect(x: plot.minX, y: plot.maxY - BillingChartGeometry.baselineHeight,
-               width: plot.width, height: BillingChartGeometry.baselineHeight).fill()
-    }
-
-    // MARK: - 悬停
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let trackingAreaRef { removeTrackingArea(trackingAreaRef) }
-        let area = NSTrackingArea(rect: bounds,
-                                  options: [.mouseEnteredAndExited, .mouseMoved,
-                                            .activeInKeyWindow, .inVisibleRect],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        trackingAreaRef = area
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        guard !points.isEmpty else { return }
-        let point = convert(event.locationInWindow, from: nil)
-        guard let index = BillingChartGeometry.columnIndex(at: point.x, columns: columns) else {
-            clearHover()
+    /// 把「图表点 + 指标语义色」翻译成声明
+    ///
+    /// 网格档位始终按高度取（二级页 44pt 小图保留 2 条网格），刻度只在够高时给：
+    /// 矮图的刻度栏会压住柱子，故 `axisTicks` 在阈值以下返回空、刻度栏宽度归零。
+    private func applySpec() {
+        guard !points.isEmpty else {
+            chart.spec = .empty
             return
         }
-        hoveredIndex = index
-        toolTip = Self.caption(points[index], granularity: granularity, metric: metric)
-        needsDisplay = true
+        let ticks = BillingChartGeometry.axisTicks(peak: peak, metric: metric,
+                                                   forHeight: bounds.height)
+        chart.spec = ChartSpec(
+            kind: .bars,
+            values: points.map(\.value),
+            highlightIndex: points.firstIndex(where: \.isCurrent),
+            axis: ChartSpec.Axis(
+                gridFractions: BillingChartGeometry.gridFractions(forHeight: bounds.height),
+                ticks: ticks.map { ChartSpec.Axis.Tick(fraction: $0.fraction, text: $0.text) },
+                minimumGutter: Self.minimumGutter
+            ),
+            hover: ChartSpec.Hover(
+                tooltips: points.map { Self.caption($0, granularity: granularity, metric: metric) },
+                visual: .dim(restingAlpha: Self.restingAlpha)
+            ),
+            barGap: BillingChartGeometry.gap,
+            barMaxWidth: BillingChartGeometry.maxBarWidth,
+            barMinWidth: BillingChartGeometry.minBarWidth,
+            barMinHeight: BillingChartGeometry.minBarHeight,
+            hidesZeroBars: true,
+            style: .init(line: fillColor,
+                         grid: PaneCardStyle.gridLine,
+                         bar: fillColor,
+                         barHighlight: fillColor,
+                         barCorner: BillingChartGeometry.barRadius,
+                         baseline: PaneCardStyle.ghostColor,
+                         baselineHeight: BillingChartGeometry.baselineHeight,
+                         axisText: PaneCardStyle.tertiaryText,
+                         axisFont: PaneCardStyle.axisFont),
+            animation: 0
+        )
     }
 
-    override func mouseExited(with event: NSEvent) {
-        clearHover()
-    }
+    // MARK: - 悬停文案与读屏
 
-    private func clearHover() {
-        guard hoveredIndex != nil else { return }
-        hoveredIndex = nil
-        toolTip = nil
-        needsDisplay = true
-    }
-
-    /// 单根柱的悬停文案：标签 + 粒度单位 + 数值
-    ///
-    /// 24h 按小时、7d / 30d 按天（粒度唯一真源是 `BillingChartAggregate.granularity`）。
+    /// 单根柱的悬停文案（标签 + 粒度单位 + 数值），口径在 `BillingChartGeometry.caption`
     static func caption(_ point: BillingChartAggregate.ChartPoint,
                         granularity: BillingGranularity,
                         metric: BillingChartAggregate.Metric) -> String {
