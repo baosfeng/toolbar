@@ -7,8 +7,31 @@ import NetworkMonitorUI
 // 菜单栏指标枚举与其默认上屏顺序已下沉到 Core（`MenuBarMetric`）：
 // 默认顺序要被 TestRunner 直接断言，可执行 target 无法被测试 target 引入。
 
-enum MenuBarDensity: String, CaseIterable { case compact, comfortable, relaxed }
-enum MenuBarLayout: String, CaseIterable { case singleLine, twoLine, card }
+/// 菜单栏密度 —— rawValue 只用于持久化，下拉里一律显示 title
+enum MenuBarDensity: String, CaseIterable {
+    case compact, comfortable, relaxed
+
+    var title: String {
+        switch self {
+        case .compact: return "紧凑"
+        case .comfortable: return "舒适"
+        case .relaxed: return "宽松"
+        }
+    }
+}
+
+/// 菜单栏布局 —— rawValue 只用于持久化，下拉里一律显示 title
+enum MenuBarLayout: String, CaseIterable {
+    case singleLine, twoLine, card
+
+    var title: String {
+        switch self {
+        case .singleLine: return "单行"
+        case .twoLine: return "两行"
+        case .card: return "卡片"
+        }
+    }
+}
 enum MenuBarUnitStyle: String, CaseIterable {
     case short, full, custom
 

@@ -65,9 +65,10 @@ final class SettingsMenuBarDisplayStyleCard {
         templateRow.trailingStack.addArrangedSubview(templateControl)
         card.addRow(templateRow)
 
-        configure(densityControl, titles: MenuBarDensity.allCases.map(\.rawValue),
+        configure(densityControl, titles: MenuBarDensity.allCases.map(\.title),
                   accessibility: "菜单栏密度", action: #selector(densityChanged))
-        card.addRow(rows("密度", control: densityControl))
+        densityRow.trailingStack.addArrangedSubview(densityControl)
+        card.addRow(densityRow)
 
         // 菜单栏单位档：custom 目前没有自定义单位表（按 short 回落），
         // 直接标在标题里，避免用户选了「自定义」却看不到任何变化
@@ -82,7 +83,7 @@ final class SettingsMenuBarDisplayStyleCard {
         labelRow.trailingStack.addArrangedSubview(labelControl)
         card.addRow(labelRow)
 
-        configure(layoutControl, titles: MenuBarLayout.allCases.map(\.rawValue),
+        configure(layoutControl, titles: MenuBarLayout.allCases.map(\.title),
                   accessibility: "菜单栏布局", action: #selector(layoutChanged))
         layoutRow.trailingStack.addArrangedSubview(layoutControl)
         card.addRow(layoutRow)
@@ -98,12 +99,8 @@ final class SettingsMenuBarDisplayStyleCard {
     private let unitRow = SettingsRowView(title: "单位")
     private let labelRow = SettingsRowView(title: "标签")
     private let layoutRow = SettingsRowView(title: "布局")
-
-    private func rows(_ title: String, control: NSPopUpButton) -> SettingsRowView {
-        let row = SettingsRowView(title: title)
-        row.trailingStack.addArrangedSubview(control)
-        return row
-    }
+    private let densityRow = SettingsRowView(title: "密度",
+                                             subtitle: "段之间：紧凑用空格，宽松用「·」")
 
     private func configure(_ control: NSPopUpButton, titles: [String],
                            accessibility: String, action: Selector) {

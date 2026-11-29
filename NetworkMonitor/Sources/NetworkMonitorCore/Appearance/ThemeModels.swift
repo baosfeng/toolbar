@@ -15,7 +15,7 @@ public enum ThemeID: String, CaseIterable, Sendable {
     /// 设置页下拉标题
     public var displayName: String {
         switch self {
-        case .apple: return "Apple"
+        case .apple: return "Apple 默认"
         case .graphite: return "冷调石墨"
         case .sand: return "暖调米白"
         }
