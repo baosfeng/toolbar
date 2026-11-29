@@ -1,122 +1,32 @@
 import AppKit
 import NetworkMonitorUI
 
-// MARK: - 图表声明
-
-/// 一张图表的完整声明 —— 业务只给数据与语义样式，不关心路径、缓存与动画
-///
-/// 为什么这样切：原先每个页面各写一套 `NSView.draw`（网络柱图 / 系统折线 / 系统面积 /
-/// Token 柱图 / 额度柱图），"空数据留白""最小可见高度""NaN 归零"逐页分叉，
-/// 且每次 `values` 变化都整视图重绘。收进 `ChartView` 之后：
-/// 归一化与几何走 `ChartMath`（有断言），缓存与过渡动画由视图内建。
-public struct ChartSpec: Equatable {
-
-    /// 图表形态
-    public enum Kind: Equatable {
-        /// 单线小趋势（可带面积填充）
-        case sparkline
-        /// 面积图（可带叠加带：下沿 + 上沿）
-        case area
-        /// 柱状图（可高亮其中一根）
-        case bars
-    }
-
-    /// 语义样式 —— 颜色由业务取主题令牌传进来，图表本身不认识主题
-    public struct Style: Equatable {
-        public var line: NSColor
-        public var fill: NSColor?
-        public var overlay: NSColor?
-        public var grid: NSColor?
-        /// 空数据时补的一条底线（没有数据也要看得出「这里是一张图」）
-        public var track: NSColor?
-        public var bar: NSColor
-        public var barHighlight: NSColor
-        public var barCorner: CGFloat
-        public var lineWidth: CGFloat
-
-        public init(line: NSColor,
-                    fill: NSColor? = nil,
-                    overlay: NSColor? = nil,
-                    grid: NSColor? = nil,
-                    track: NSColor? = nil,
-                    bar: NSColor = .tertiaryLabelColor,
-                    barHighlight: NSColor = .controlAccentColor,
-                    barCorner: CGFloat = 2,
-                    lineWidth: CGFloat = 1) {
-            self.line = line
-            self.fill = fill
-            self.overlay = overlay
-            self.grid = grid
-            self.track = track
-            self.bar = bar
-            self.barHighlight = barHighlight
-            self.barCorner = barCorner
-            self.lineWidth = lineWidth
-        }
-    }
-
-    public var kind: Kind
-    /// 主序列（时间正序：最早在前；内部按 `ChartMath.sanitized` 截断清洗）
-    public var values: [Double]
-    /// 叠加序列（仅 `.area` 用：与 values 同长时画成带）
-    public var overlayValues: [Double]
-    /// 纵轴上限（nil = 按当前序列自适应）
-    public var maximum: Double?
-    /// 高亮下标（.bars 用：今天 / 当前桶）
-    public var highlightIndex: Int?
-    /// 柱间距（.bars 用）
-    public var barGap: CGFloat
-    /// 单柱最大宽度（.bars 用，只有一两根柱时不撑满整行）
-    public var barMaxWidth: CGFloat
-    public var style: Style
-    /// 数据变化的过渡时长（0 = 直接跳变；减弱动态效果时自动归零）
-    public var animation: TimeInterval
-    /// 采样窗口上限
-    public var sampleLimit: Int
-
-    public init(kind: Kind,
-                values: [Double],
-                overlayValues: [Double] = [],
-                maximum: Double? = nil,
-                highlightIndex: Int? = nil,
-                barGap: CGFloat = 8,
-                barMaxWidth: CGFloat = 44,
-                style: Style,
-                animation: TimeInterval = 0.18,
-                sampleLimit: Int = 60) {
-        self.kind = kind
-        self.values = values
-        self.overlayValues = overlayValues
-        self.maximum = maximum
-        self.highlightIndex = highlightIndex
-        self.barGap = barGap
-        self.barMaxWidth = barMaxWidth
-        self.style = style
-        self.animation = animation
-        self.sampleLimit = sampleLimit
-    }
-}
-
 // MARK: - 图表视图
 
-/// 声明式图表视图 —— 业务只赋值 `spec`，绘制 / 缓存 / 过渡动画都在这里
+/// 声明式图表视图 —— 业务只赋值 spec，绘制 / 缓存 / 过渡动画 / 悬停 / 点选都在这里
 ///
-/// 三条内建能力（业务不需要知道）：
-/// 1. **签名去重**：`spec` 与上一次相同就完全不重绘（面板每秒 tick 时多数帧数据未变）；
-/// 2. **位图缓存**：尺寸与声明都没变时直接贴上一次渲染好的图，不重建路径；
-/// 3. **过渡动画**：数据变化时从旧值逐帧插值到新值，时长跟随 `MotionKit`（减弱动态效果时归零）。
+/// 五条内建能力（业务不需要知道）：
+/// 1. 签名去重：spec 与上一次相同就完全不重绘（面板每秒 tick 时多数帧数据未变）；
+/// 2. 位图缓存：尺寸、声明与悬停列都没变时直接贴上一次渲染好的图，不重建路径；
+/// 3. 过渡动画：数据变化时从旧值逐帧插值，时长跟随 MotionKit（减弱动态效果时归零）；
+/// 4. 悬停：追踪区 + 柱命中 + 三种视觉（描边 / 压暗 / 气泡）+ 系统 toolTip；
+/// 5. 点选：整列命中后回调业务（Token 主图点柱开二级页）。
 @MainActor
-public final class ChartView: NSView {
+package final class ChartView: NSView {
 
     /// 图表声明（赋值即更新；相同值不触发重绘）
-    ///
-    /// 默认值是空 sparkline：视图先建后赋值是常态（Auto Layout 装配期就会 draw 一次空帧），
-    /// 空数据在 draw 里直接 return，不会画出脏像素。
-    public var spec: ChartSpec = ChartSpec(kind: .sparkline,
-                                           values: [],
-                                           style: .init(line: .clear)) {
+    package var spec: ChartSpec = .empty {
         didSet { specDidChange(from: oldValue) }
     }
+
+    /// 点击某一列时回调（仅在 spec.selectable 为真时生效）
+    package var onSelectIndex: ((Int) -> Void)?
+
+    /// 左侧刻度栏宽度（外部轴标签行 / 图例要对齐绘图区时读它）
+    package var axisGutter: CGFloat { measuredGutter(for: spec) }
+
+    /// 绘图区（本视图坐标系；业务做外部对齐或快照取证时可用）
+    package var plotArea: NSRect { layout(in: bounds).plot }
 
     /// 当前正在绘制的值（动画插值过程中与 spec.values 不同）
     private var displayValues: [Double] = []
@@ -125,12 +35,17 @@ public final class ChartView: NSView {
                             fromOverlay: [Double], toOverlay: [Double],
                             startedAt: TimeInterval, duration: TimeInterval)?
 
-    /// 上一次渲染缓存（同 spec 同尺寸时直接复用位图）
+    /// 上一次渲染缓存（同 spec / 同尺寸 / 同悬停列时直接复用位图）
     private var cachedImage: NSImage?
     private var cachedSpec: ChartSpec?
     private var cachedSize: CGSize = .zero
+    private var cachedHovered: Int?
 
-    public init() {
+    /// 当前悬停列（nil = 未悬停）
+    private var hoveredIndex: Int?
+    private var trackingAreaRef: NSTrackingArea?
+
+    package init() {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
@@ -140,15 +55,20 @@ public final class ChartView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    public override var isFlipped: Bool { true }
+    package override var isFlipped: Bool { true }
 
     // MARK: - 数据变化
 
     private func specDidChange(from old: ChartSpec) {
         guard spec != old else { return }
+        if let hoveredIndex, hoveredIndex >= spec.values.count {
+            updateHover(nil)
+        }
+        updateTrackingAreas()
         let values = ChartMath.sanitized(spec.values, limit: spec.sampleLimit)
         let overlay = ChartMath.sanitized(spec.overlayValues, limit: spec.sampleLimit)
-        let animated = spec.animation > 0 && MotionKit.isEnabled
+        // 堆叠柱不插值：柱高动而分段不动会画出一根「错位的柱」，比跳变更糟
+        let animated = spec.stacks.isEmpty && spec.animation > 0 && MotionKit.isEnabled
             && !displayValues.isEmpty && values.count == displayValues.count
         guard animated else {
             stopAnimation()
@@ -198,40 +118,140 @@ public final class ChartView: NSView {
     private func stopAnimation() {
         animation?.timer.invalidate()
         animation = nil
-        if let spec = cachedSpec, spec == self.spec { return }
-        cachedSpec = nil
+    }
+
+    // MARK: - 布局
+
+    private struct Layout {
+        var plot: NSRect
+        var gutter: CGFloat
+    }
+
+    private func layout(in rect: NSRect) -> Layout {
+        let gutter = measuredGutter(for: spec)
+        let plot = ChartMath.plotRect(in: rect,
+                                      gutter: gutter,
+                                      topRow: spec.labels?.topHeight ?? 0,
+                                      bottomRow: spec.labels?.bottomHeight ?? 0)
+        return Layout(plot: plot, gutter: gutter)
+    }
+
+    /// 刻度栏宽度 = 最长刻度标签宽 + 与绘图区的间隙 4pt + 1pt 余量
+    ///
+    /// 量文字必须在视图层（UI 库不 import AppKit），「画哪几个值」仍由纯函数给。
+    private func measuredGutter(for spec: ChartSpec) -> CGFloat {
+        guard let axis = spec.axis, !axis.ticks.isEmpty else { return 0 }
+        let font = spec.style.axisFont ?? NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .regular)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let widest = axis.ticks
+            .map { ($0.text as NSString).size(withAttributes: attributes).width }
+            .max() ?? 0
+        return max(axis.minimumGutter, (widest + 5).rounded(.up))
     }
 
     // MARK: - 绘制
 
-    public override func draw(_ dirtyRect: NSRect) {
+    package override func draw(_ dirtyRect: NSRect) {
         // 空数据也要画：sparkline 的 track 底线由渲染层补（「空图看着像坏了」是既有口径）
         guard bounds.width > 0, bounds.height > 0 else { return }
-        // 同声明同尺寸：直接贴缓存位图（面板每秒 tick 时命中率很高）
-        if let image = cachedImage, cachedSpec == spec, cachedSize == bounds.size {
+        // 同声明 / 同尺寸 / 同悬停列：直接贴缓存位图（面板每秒 tick 时命中率很高）
+        if let image = cachedImage, cachedSpec == spec,
+           cachedSize == bounds.size, cachedHovered == hoveredIndex {
             image.draw(in: bounds)
             return
         }
-        let image = renderImage(in: bounds)
+        let image = renderImage()
         cachedImage = image
         cachedSpec = spec
         cachedSize = bounds.size
+        cachedHovered = hoveredIndex
         image?.draw(in: bounds)
     }
 
-    private func renderImage(in rect: NSRect) -> NSImage? {
-        let image = NSImage(size: rect.size)
+    private func renderImage() -> NSImage? {
+        let image = NSImage(size: bounds.size)
         image.lockFocusFlipped(true)
         defer { image.unlockFocus() }
-        ChartRenderer.draw(kind: spec.kind,
+        ChartRenderer.draw(spec: spec,
                            values: displayValues,
                            overlay: displayOverlay,
-                           in: rect,
-                           maximum: spec.maximum,
-                           highlightIndex: spec.highlightIndex,
-                           barGap: spec.barGap,
-                           barMaxWidth: spec.barMaxWidth,
-                           style: spec.style)
+                           in: bounds,
+                           gutter: layout(in: bounds).gutter,
+                           hoveredIndex: hoveredIndex)
         return image
+    }
+
+    // MARK: - 悬停
+
+    package override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingAreaRef {
+            removeTrackingArea(trackingAreaRef)
+            self.trackingAreaRef = nil
+        }
+        guard spec.hover != nil else { return }
+        let area = NSTrackingArea(rect: bounds,
+                                  options: [.mouseEnteredAndExited, .mouseMoved,
+                                            .activeInKeyWindow, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        trackingAreaRef = area
+    }
+
+    package override func mouseMoved(with event: NSEvent) {
+        guard spec.hover != nil else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let plot = layout(in: bounds).plot
+        guard plot.contains(point) else {
+            updateHover(nil)
+            return
+        }
+        let index = ChartMath.barIndex(at: point,
+                                       values: spec.values,
+                                       in: plot,
+                                       maximum: spec.maximum,
+                                       gap: spec.barGap,
+                                       maxWidth: spec.barMaxWidth,
+                                       minWidth: spec.barMinWidth,
+                                       hidesZero: spec.hidesZeroBars)
+        updateHover(index)
+    }
+
+    package override func mouseExited(with event: NSEvent) {
+        updateHover(nil)
+    }
+
+    /// 设悬停列 + 对应 toolTip；列没变就不重画（鼠标在同一列里移动是高频事件）
+    ///
+    /// 与绘制共用同一份悬停状态：两处各自改会出现「截图上亮的是第 2 根、toolTip 写第 3 根」。
+    package func updateHover(_ index: Int?) {
+        let clamped: Int? = index.flatMap { $0 >= 0 && $0 < spec.values.count ? $0 : nil }
+        guard clamped != hoveredIndex else { return }
+        hoveredIndex = clamped
+        if spec.hover?.usesSystemToolTip == true,
+           let clamped, let tooltips = spec.hover?.tooltips,
+           clamped < tooltips.count, !tooltips[clamped].isEmpty {
+            toolTip = tooltips[clamped]
+        } else {
+            toolTip = nil
+        }
+        needsDisplay = true
+    }
+
+    // MARK: - 点选
+
+    package override func mouseUp(with event: NSEvent) {
+        guard spec.selectable, let onSelectIndex, !spec.values.isEmpty else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let plot = layout(in: bounds).plot
+        guard let index = ChartMath.columnIndex(x: point.x, in: plot, count: spec.values.count) else { return }
+        onSelectIndex(index)
+    }
+
+    package override func resetCursorRects() {
+        super.resetCursorRects()
+        if spec.selectable, onSelectIndex != nil {
+            addCursorRect(bounds, cursor: .pointingHand)
+        }
     }
 }

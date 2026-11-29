@@ -64,5 +64,58 @@ func runChartMathTests() {
                                      in: barRect, maximum: 10, gap: 8, maxWidth: 44)
     assertEqual(outside == nil, true, "柱组外不命中")
 
+    // 8. 绘图区让位：左侧刻度栏 + 上下标签行
+    let box = CGRect(x: 0, y: 0, width: 200, height: 100)
+    assertEqual(ChartMath.plotRect(in: box, gutter: 20, topRow: 16, bottomRow: 18),
+                CGRect(x: 20, y: 16, width: 180, height: 66), "绘图区让出刻度栏与标签行")
+    assertEqual(ChartMath.plotRect(in: box, gutter: -5, topRow: -1, bottomRow: -1), box,
+                "负边距钳到 0")
+
+    // 9. 全 0 序列：按显式比率贴中线（网络速率），否则贴底线
+    assertEqual(ChartMath.ratios([0, 0], maximum: nil, zeroRatio: 0.5), [0.5, 0.5], "全 0 贴中线")
+    assertEqual(ChartMath.ratios([0, 0], maximum: nil), [0, 0], "未指定时贴底线")
+
+    // 10. 列中心折线：点落在每列正中（柱图折线不能与柱边错位）
+    let centered = ChartMath.centeredLinePoints([0, 10], in: rect, maximum: 10)
+    assertEqual(centered, [CGPoint(x: 25, y: 50), CGPoint(x: 75, y: 0)], "点落在列中心")
+    assertEqual(ChartMath.centeredLinePoints([1], in: rect, maximum: 10).count, 1, "单列也出点")
+
+    // 11. 堆叠分段：自下而上按值切段，共用归一化基准
+    let stacks = ChartMath.stackRects(segments: [[2, 8], [10, 0]], in: barRect, maximum: 10)
+    assertEqual(stacks.count, 2, "两根柱")
+    assertEqual(stacks[0][0], CGRect(x: 0, y: 32, width: 100, height: 8), "第一段在下、高 8")
+    assertEqual(stacks[0][1], CGRect(x: 0, y: 0, width: 100, height: 32), "第二段叠在上面")
+    assertEqual(stacks[1][1].height, 0, "零值段高度为 0")
+    assertEqual(ChartMath.stackRects(segments: [[1]], in: barRect, maximum: 0).first?.first?.height, 0,
+                "上限为 0 时不除零")
+
+    // 12. 多序列共用上限：对照态两条线必须同尺度
+    assertEqual(ChartMath.seriesMaximum([[1, 2], [3]], fallback: nil), 3, "取所有序列峰值")
+    assertEqual(ChartMath.seriesMaximum([[1, 2], [3]], fallback: 5), 5, "显式上限优先")
+    assertEqual(ChartMath.seriesMaximum([[]], fallback: nil) == nil, true, "空序列无上限")
+
+    // 13. 刻度纵坐标：flipped 下 fraction 0 在底、1 在顶，越界钳制
+    assertEqual(ChartMath.axisTickY(fraction: 0, in: barRect), 40, "0 在基线")
+    assertEqual(ChartMath.axisTickY(fraction: 1, in: barRect), 0, "1 在顶端")
+    assertEqual(ChartMath.axisTickY(fraction: 0.5, in: barRect), 20, "0.5 在中线")
+    assertEqual(ChartMath.axisTickY(fraction: 3, in: barRect), 0, "越界钳到顶端")
+
+    // 14. 整列命中（点击选列）：点边界判给左列、出界返回 nil
+    assertEqual(ChartMath.columnIndex(x: 0, in: barRect, count: 4), 0, "最左点 = 第 0 列")
+    assertEqual(ChartMath.columnIndex(x: 40, in: barRect, count: 4), 1, "40pt 落在第 1 列")
+    assertEqual(ChartMath.columnIndex(x: 100, in: barRect, count: 4), 3, "右边界钳到最后一列")
+    assertEqual(ChartMath.columnIndex(x: -1, in: barRect, count: 4) == nil, true, "出界不命中")
+    assertEqual(ChartMath.columnIndex(x: 50, in: barRect, count: 0) == nil, true, "零列不命中")
+
+    // 15. 柱宽下限与零值不画（额度柱图口径）
+    let dense = ChartMath.barRects(values: [0, 10], in: barRect, maximum: 10,
+                                   gap: 2, maxWidth: 32, minWidth: 3, hidesZero: true)
+    assertEqual(dense[0].height, 0, "零值柱不画")
+    assertEqual(dense[1].width, 32, "宽裕时取上限")
+    let narrow = ChartMath.barRects(values: Array(repeating: 1.0, count: 10),
+                                    in: CGRect(x: 0, y: 0, width: 20, height: 40),
+                                    maximum: nil, gap: 2, maxWidth: 32, minWidth: 3)
+    assertEqual(narrow[0].width, 3, "挤不下时柱宽不低于下限")
+
     print("✅ ChartMath 图表几何 works")
 }
