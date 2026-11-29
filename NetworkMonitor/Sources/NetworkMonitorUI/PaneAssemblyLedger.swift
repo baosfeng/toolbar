@@ -50,27 +50,33 @@ extension PaneAssemblyLedger {
 
     /// 保留集合 —— 当前页 ∪ 常驻页 ∪ 显式豁免
     ///
-    /// **当前页恒在保留集合里**，不靠调用方自己记得传：面板收起时若把当前页一起释放，
-    /// 下次打开就是「当前分页 = 系统页、视图树里只剩网络页」的整页空白，而切换分页的入口
-    /// 又因为「分页没变」早退不重建（真机实测过一轮，重启 app 才恢复）。
+    /// 当前页**默认恒在**保留集合里（切页口径），不靠调用方自己记得传：切页时若把当前页也释放，
+    /// 而切换分页的入口又因为「分页没变」早退，就会停在整页空白（真机实测过一轮，重启才恢复）。
+    /// 唯一允许放弃当前页的是「收起」这种明确口径（`keepingCurrent = false`）：那时面板不再示人，
+    /// 下次 `show` 一定重装配被释放过的当前页并补首屏数据。
     /// 常驻是「与当前页无关也要留住」的页（面板 = 网络页，设置 = 空集）。
+    /// - Parameter keepingCurrent: true = 当前页永远不释放（切页）；false = 收起口径，只留常驻。
     public static func keptKeys(current: Key?,
                                 resident: Set<Key>,
-                                keeping extra: Set<Key> = []) -> Set<Key> {
+                                keeping extra: Set<Key> = [],
+                                keepingCurrent: Bool = true) -> Set<Key> {
         var kept = resident.union(extra)
-        if let current { kept.insert(current) }
+        if keepingCurrent, let current { kept.insert(current) }
         return kept
     }
 
-    /// 待释放的页 —— 已装配 − 保留集合（当前页恒不在结果里）
+    /// 待释放的页 —— 已装配 − 保留集合（默认当前页恒不在结果里）
     ///
-    /// - Parameter current: 当前页；传 nil 表示「只按常驻算」的诊断口径（容器不这样用）。
+    /// - Parameter current: 当前页（nil = 没有当前页）。
+    /// - Parameter keepingCurrent: false 时当前页进入释放集合（收起面板：只留常驻页）。
     /// 未装配的 key 永远不在结果里：未知 key 不会让调用方去释放不存在的东西。
     public func keysToRelease(current: Key?,
                               resident: Set<Key>,
-                              keeping extra: Set<Key> = []) -> Set<Key> {
+                              keeping extra: Set<Key> = [],
+                              keepingCurrent: Bool = true) -> Set<Key> {
         assembledKeys.subtracting(Self.keptKeys(current: current,
                                                 resident: resident,
-                                                keeping: extra))
+                                                keeping: extra,
+                                                keepingCurrent: keepingCurrent))
     }
 }

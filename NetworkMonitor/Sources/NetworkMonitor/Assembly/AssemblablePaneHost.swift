@@ -15,8 +15,8 @@ import NetworkMonitorUI
 ///    —— 被外部释放过的当前页，任何一次 `show` 都会重新装配并回调 `didShow`。
 /// 2. **留谁**：保留集合 = 当前页 ∪ 常驻页（纯逻辑 `PaneAssemblyLedger.keptKeys`，
 ///    TestRunner 直接断言）。当前页恒在保留集合里，调用方忘了传也保护它。
-/// 3. **何时还内存**：`releaseAll(except:)` 释放到只剩常驻页 + 当前页，并让 malloc
-///    把空闲页还给系统。
+/// 3. **何时还内存**：`releaseAll(except:keepingCurrent:)` 释放到只剩常驻页（+ 当前页），
+///    并让 malloc 把空闲页还给系统；收起时传 `keepingCurrent: false` 只留常驻页。
 ///
 /// 容器只管「页在不在、该释放谁」；宿主差异由 `mount` 闭包注入：面板进 `paneStack`
 /// 且按分页序占位，设置页进内容容器且撑满四边。因此业务接入一个新浮层 =
@@ -121,17 +121,22 @@ final class AssemblablePaneHost<Key: Hashable> {
 
     // MARK: - 释放
 
-    /// 释放到只剩常驻页 + 当前页 —— 面板 / 设置窗口收起时调用，并把空闲页还给系统
+    /// 释放到只剩「常驻页（+ 当前页）」—— 面板 / 设置窗口收起时调用，并把空闲页还给系统
     ///
-    /// 保留集合由 `PaneAssemblyLedger.keptKeys` 算，**当前页永远在里面**：
-    /// 收起时若把当前页也释放，下次打开就会出现「当前分页 = 系统页、视图树里只有网络页」
-    /// 的空白屏，而 `select` 又因为分页没变而早退不重建（真机实测过一轮）。
+    /// 保留集合由 `PaneAssemblyLedger.keptKeys` 算。`keepingCurrent` 决定当前页的去留：
+    /// - true（默认，切页路径）：当前页永远留着 —— 释放了就会出现「当前分页 = 系统页、
+    ///   视图树里只有网络页」的空白屏，而 `select` 又因为分页没变早退不重建（真机实测过）。
+    /// - false（收起路径，面板用）：连当前页一起交还，只留 `residentKeys`。安全前提是
+    ///   `show` 保证被释放过的当前页下次一定重装配 + 回调 `didShow` 补首屏数据。
     ///
-    /// - Parameter extraKept: 额外保留（调用方要临时留住某页时用它，而不是改常驻集合）
-    func releaseAll(except extraKept: Set<Key> = []) {
+    /// - Parameters:
+    ///   - extraKept: 额外保留（调用方要临时留住某页时用它，而不是改常驻集合）
+    ///   - keepingCurrent: false = 收起口径（当前页也释放）
+    func releaseAll(except extraKept: Set<Key> = [], keepingCurrent: Bool = true) {
         release(keys: ledger.keysToRelease(current: currentKey,
                                            resident: residentKeys,
-                                           keeping: extraKept))
+                                           keeping: extraKept,
+                                           keepingCurrent: keepingCurrent))
         // 释放后的空闲页留在 malloc 池里不会自动还回去（实测关面板后 footprint 不降）；
         // 关面板 / 关窗是低频动作，这里付一次压力释放的成本。
         MemoryReclaimer.releaseFreePages()

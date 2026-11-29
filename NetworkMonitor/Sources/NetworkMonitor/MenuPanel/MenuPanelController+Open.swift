@@ -81,10 +81,10 @@ extension MenuPanelController {
         lastCloseDate = Date()
         // 收起后清空键盘焦点，下次展开从第一行开始
         content.resetKeyboardFocus()
-        // 收起期间只留常驻页（网络页）与当前页：其余页（系统页单独约 28 MB）没人看，
-        // 下次切回按首次装配路径重建。当前页不能释放：释放了下次打开就是「当前分页
-        // 已被选中、内容区却整块空白」，而切换分页的入口又会因为「分页没变」早退不重建。
+        // 收起期间只留常驻页（网络页）：其余页（系统页单独约 28 MB）没人看，下次切回按
+        // 首次装配路径重建。当前页也一起交还 —— 容器保证被释放过的当前页下次 `show` 一定
+        // 重装配并回调补首屏数据，所以「收起放掉当前页」不会留下空白屏。
         // 空闲页的压力释放由容器内部完成（见 AssemblablePaneHost.releaseAll）。
-        content.releasePanes(except: [])
+        content.releasePanes(except: [], keepingCurrent: false)
     }
 }

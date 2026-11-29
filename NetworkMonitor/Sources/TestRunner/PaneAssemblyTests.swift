@@ -8,7 +8,8 @@ import NetworkMonitorUI
 /// 1. 冷启动只装配当前分页，其余分页为空；
 /// 2. 首次切到某页才装配该页；
 /// 3. 重复切页不重建（每页装配次数恒为 1）；
-/// 4. 保留集合 = 当前页 ∪ 常驻页，**当前页恒受保护**（收起释放不得连带释放它）；
+/// 4. 保留集合 = 当前页 ∪ 常驻页；切页口径下当前页恒受保护，收起口径（keepingCurrent: false）
+///    才允许连当前页一起释放（收起后只剩常驻页）；
 /// 5. 释放判据 = 已装配 − 保留集合，未知 key 不崩、也不会被当成保留页。
 func runPaneAssemblyTests() {
     print("\n🧪 Testing PaneAssemblyLedger...")
@@ -78,6 +79,11 @@ func runPaneAssemblyTests() {
         assertEqual(PaneAssemblyLedger<String>.keptKeys(current: "system", resident: []),
                     ["system"],
                     "常驻为空也必须保住当前页（调用方忘传也不释放它）")
+        // 收起口径（keepingCurrent: false）：当前页不再受保护，只留常驻页
+        assertEqual(PaneAssemblyLedger<String>.keptKeys(current: "system", resident: ["network"],
+                                                        keepingCurrent: false),
+                    ["network"],
+                    "收起口径只留常驻页（当前页也交还）")
 
         // 8. 释放判据 = 已装配 − 保留集合；当前页恒不在结果里
         var retention = PaneAssemblyLedger<String>()
@@ -92,6 +98,14 @@ func runPaneAssemblyTests() {
                                             keeping: ["token"]),
                     [],
                     "显式豁免的页不释放")
+        assertEqual(retention.keysToRelease(current: "system", resident: ["network"],
+                                            keepingCurrent: false),
+                    ["system", "token"],
+                    "收起口径下当前页进入释放集合（收起后只剩常驻页）")
+        assertEqual(retention.keysToRelease(current: "system", resident: [],
+                                            keepingCurrent: false),
+                    ["network", "system", "token"],
+                    "常驻为空且不保当前页时全部释放")
         assertEqual(retention.keysToRelease(current: nil, resident: ["network"]),
                     ["system", "token"],
                     "显式传 nil 才是「只留常驻」口径")

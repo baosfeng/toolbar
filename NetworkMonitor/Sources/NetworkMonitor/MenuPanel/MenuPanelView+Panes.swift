@@ -86,10 +86,11 @@ extension MenuPanelView {
 
     /// 释放除常驻页与指定分页外的所有已装配页（收起时用）
     ///
-    /// 判据在容器里（已装配 − 保留集合，当前页恒受保护），并顺带让 malloc 把空闲页还给系统；
-    /// 保留原方法名，调用点（`MenuPanelController+Open`）不用跟着改。
-    func releasePanes(except kept: Set<MenuPanelTab>) {
-        paneHost.releaseAll(except: kept)
+    /// 判据在容器里（已装配 − 保留集合），并顺带让 malloc 把空闲页还给系统。
+    /// - Parameter keepingCurrent: 面板收起传 false（只留常驻页，当前页也交还）；
+    ///   默认 true 时当前页恒受保护。收起放掉当前页是安全的：`show` 保证它下次一定重装配。
+    func releasePanes(except kept: Set<MenuPanelTab>, keepingCurrent: Bool = true) {
+        paneHost.releaseAll(except: kept, keepingCurrent: keepingCurrent)
     }
 
     /// 当前可见分页（键盘遍历、高度计算都用它；调用时一定已装配）
