@@ -46,6 +46,8 @@ nmcli — 一览（菜单栏 App）UI 自动化 CLI
   nmcli page open <target>                让运行中的 app 打开页面（不重启、不退出）
   nmcli page shot --out <file> [--target <target>]
                                           打开目标页面并截图输出 PNG（默认 target=current）
+  nmcli page render --out <file> [--target <target>] [--scale 1|2] [--appearance light|dark]
+                                          离屏渲染页面成 PNG：不弹窗口、不抢前台（默认 target=menu）
 
 说明：
   · app 参数接受 pid / bundleId / 本地化名 / 可执行名，只匹配运行中进程，从不新启实例
