@@ -3,11 +3,13 @@ import NetworkMonitorUI
 
 // MARK: - 面板分页懒装配记账（从 main.swift 拆出）
 
-/// 分页懒装配记账断言 —— 三条验收口径的纯逻辑层（不依赖 AppKit）
+/// 分页懒装配记账断言 —— 纯逻辑层（不依赖 AppKit，容器 `AssemblablePaneHost` 直接调这些判据）
 ///
 /// 1. 冷启动只装配当前分页，其余分页为空；
 /// 2. 首次切到某页才装配该页；
-/// 3. 重复切页不重建（每页装配次数恒为 1）。
+/// 3. 重复切页不重建（每页装配次数恒为 1）；
+/// 4. 保留集合 = 当前页 ∪ 常驻页，**当前页恒受保护**（收起释放不得连带释放它）；
+/// 5. 释放判据 = 已装配 − 保留集合，未知 key 不崩、也不会被当成保留页。
 func runPaneAssemblyTests() {
     print("\n🧪 Testing PaneAssemblyLedger...")
     do {
@@ -61,6 +63,53 @@ func runPaneAssemblyTests() {
         assertEqual(recycle.isAssembled("token"), false, "释放后不再算已装配")
         assertEqual(recycle.requestAssembly("token"), true, "释放后再装配仍返回 true（重建走首次路径）")
         assertEqual(recycle.assemblyCount(for: "token"), 2, "重建次数可观测（内存策略据此判断是否重建）")
+
+        // 7. 保留集合 = 当前页 ∪ 常驻页（容器切页与收起的共用判据）
+        assertEqual(PaneAssemblyLedger<String>.keptKeys(current: "system", resident: ["network"]),
+                    ["network", "system"],
+                    "当前页与常驻页都保留")
+        assertEqual(PaneAssemblyLedger<String>.keptKeys(current: nil, resident: ["network"]),
+                    ["network"],
+                    "没有当前页时只留常驻")
+        assertEqual(PaneAssemblyLedger<String>.keptKeys(current: "general", resident: []),
+                    ["general"],
+                    "设置页没有常驻分类：只保留当前分类")
+        // 真机踩过：当前页被收起释放 → 下次打开「当前分页已选中、内容却整块空白」。
+        assertEqual(PaneAssemblyLedger<String>.keptKeys(current: "system", resident: []),
+                    ["system"],
+                    "常驻为空也必须保住当前页（调用方忘传也不释放它）")
+
+        // 8. 释放判据 = 已装配 − 保留集合；当前页恒不在结果里
+        var retention = PaneAssemblyLedger<String>()
+        for tab in ["network", "system", "token"] { retention.requestAssembly(tab) }
+        assertEqual(retention.keysToRelease(current: "system", resident: ["network"]),
+                    ["token"],
+                    "切页只释放既不是当前页也不常驻的页")
+        assertEqual(retention.keysToRelease(current: "system", resident: []),
+                    ["network", "token"],
+                    "没有常驻集合时当前页仍受保护")
+        assertEqual(retention.keysToRelease(current: "system", resident: ["network"],
+                                            keeping: ["token"]),
+                    [],
+                    "显式豁免的页不释放")
+        assertEqual(retention.keysToRelease(current: nil, resident: ["network"]),
+                    ["system", "token"],
+                    "显式传 nil 才是「只留常驻」口径")
+        assertEqual(retention.isAssembled("ghost"), false, "未知 key 视为未装配（不崩）")
+        retention.release("ghost")
+        assertEqual(retention.assembledCount, 3, "释放未知 key 不影响已装配集合")
+        assertEqual(retention.keysToRelease(current: "ghost", resident: []),
+                    ["network", "system", "token"],
+                    "未知当前页不会把任何一页当成保留页")
+        retention.release("system")
+        assertEqual(retention.isAssembled("system"), false, "释放后不再算已装配")
+        assertEqual(retention.requestAssembly("system"), true, "释放后重建走首次路径")
+
+        // 9. 重复 show 同一页不重建（容器据此复用实例，不重复加约束）
+        var repeatShow = PaneAssemblyLedger<Int>()
+        assertEqual(repeatShow.requestAssembly(7), true, "首次装配返回 true")
+        assertEqual(repeatShow.requestAssembly(7), false, "重复 show 同一页不重建")
+        assertEqual(repeatShow.assemblyCount(for: 7), 1, "同一页只创建一次")
 
         print("✅ PaneAssemblyLedger 分页懒装配记账 works")
     }

@@ -62,16 +62,18 @@ final class MenuPanelView: NSView {
 
     // MARK: 分页（懒装配：首次切到才建，见 MenuPanelView+Panes.swift）
 
-    /// 已装配分页 —— 键 = 分页；没切到过的页不在这里，也没进视图树
+    /// 分页装配容器 —— 业务只声明「key → 造页闭包 → 装好后回调」，
+    /// 首次建 / 切页留谁 / 收起释放全由容器负责（见 Assembly/AssemblablePaneHost.swift）
     // 放宽为 internal：懒装配扩展（MenuPanelView+Panes）与数据转发扩展要读写
-    var assembledPanes: [MenuPanelTab: MenuPanelPaneView] = [:]
-    /// 分页装配记账 —— 「建过没有 / 要不要新建」的判据（纯逻辑，TestRunner 直接断言）
-    var paneAssembly = PaneAssemblyLedger<MenuPanelTab>()
+    let paneHost = AssemblablePaneHost<MenuPanelTab>(residentKeys: [.network])
     /// 分页首次装配回调 —— 控制器在这里挂动作回调并补该页首屏数据，不必提前把页建出来
     var onPaneAssembled: ((MenuPanelTab, MenuPanelPaneView) -> Void)? {
         didSet {
             // 回调装上之前可能已装配了首屏分页：补放一次，否则它永远拿不到回调
-            for (tab, pane) in assembledPanes { onPaneAssembled?(tab, pane) }
+            for (tab, pane) in paneHost.panes {
+                guard let pane = pane as? MenuPanelPaneView else { continue }
+                onPaneAssembled?(tab, pane)
+            }
         }
     }
     /// 本次切页是否首次装配了当前分页（控制器据此补一次该页全量刷新，避免切过去是空的）
@@ -163,6 +165,8 @@ final class MenuPanelView: NSView {
         tabBar.onSelect = { [weak self] tab in
             self?.select(tab: tab)
         }
+        // 装配声明：每页一条「key → 造页闭包」，首次建 / 释放 / 重建此后全归容器管
+        registerPaneDeclarations()
         // 系统页回调（高度重算 / 滚回顶部 / 焦点还给卡片）改在该页首次装配时挂：
         // 这里直接读 systemPane 会把系统页提前建出来（见 MenuPanelView+Panes.swift）
         applyTab()
@@ -209,7 +213,9 @@ final class MenuPanelView: NSView {
 
     /// 切换分页（键盘 ←/→、点击分段、数字键均走这里）
     func select(tab: MenuPanelTab) {
-        guard tab != currentTab else { return }
+        // 同页点击通常早退；但当前页可能已被释放（容器释放 / 收起策略变化过），
+        // 那时必须继续走装配路径，否则表现为「点同一分页毫无反应、整块内容空白」。
+        guard tab != currentTab || !paneHost.isAssembled(tab) else { return }
         currentTab = tab
         tabBar.selected = tab
         applyTab()

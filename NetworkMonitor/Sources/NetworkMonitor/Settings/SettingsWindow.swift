@@ -8,12 +8,14 @@ import NetworkMonitorUI
 /// 统一设置窗口 — 左侧三段分组侧栏 + 右侧内容区（760×540，与定稿原型一致）
 ///
 /// 职责边界：
-/// - 只做容器与切换：分类列表、内容滚动区、当前页缓存策略、外观变更后的整窗重绘
+/// - 只做容器与切换：分类列表、内容滚动区、切页策略、外观变更后的整窗重绘
 /// - 不碰业务：每页由组合根注入的工厂创建（`SettingsPaneView` 子类）
 /// - 外部可指定初始分类（额度页未配置时「去设置配置」直接落到额度 Provider 页）
 ///
-/// 页面按需创建、切走即释放：设置页里的输入框都是「保存即持久化」，
-/// 重建不会丢数据，反而避免多页同时观察外部状态（设备清单、权限）。
+/// 页面按需创建、切走即释放：「装不装 / 留谁 / 什么时候还内存」全部交给
+/// `AssemblablePaneHost`（与菜单面板同一套容器，见 Assembly/AssemblablePaneHost.swift），
+/// 本文件只声明「分类 → 造页」与切页入口；进树细节在 `SettingsPaneMounting.swift`。
+/// 设置页里的输入框都是「保存即持久化」，重建不会丢数据，反而避免多页同时观察外部状态。
 ///
 /// 取色：窗口底 / 侧栏底 / 内容区底全部是主题 `surface`（不再用系统语义色），
 /// 侧栏右侧 0.5pt `hairline` 竖线把两层分开。
@@ -23,17 +25,18 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     // 放宽为 internal：DEBUG 快照扩展文件（SettingsWindow+Snapshot.swift）要换挂内容视图
     let window: NSWindow
     /// 分类装配注册表 —— 每页的造页闭包由组合根按 `register` 一行声明（见 `SettingsModule.swift`）
-    // 放宽为 internal：DEBUG 快照扩展按分类取页
+    // 放宽为 internal：DEBUG 快照扩展与进树动作扩展（SettingsPaneMounting）要读
     let modules: SettingsModuleRegistry
     private let logger: LoggingService
     // 放宽为 internal：DEBUG 快照扩展文件要重建同构容器
     let contentScroll = NSScrollView()
     let contentContainer = SettingsFlippedView()
+    /// 分类装配容器 —— 切分类重建、关窗拆树、释放归还内存都在容器里（设置页没有常驻分类）
+    // 放宽为 internal：进树动作扩展（SettingsPaneMounting）注册声明与挂 mount 闭包
+    let paneHost = AssemblablePaneHost<SettingsSection>()
     /// 窗口根视图 — 快照渲染会把视图借走再归还，这里保留引用以便重新挂回
     var rootView: NSView!
     private var items: [SettingsSection: SettingsSidebarItemView] = [:]
-    private var currentSection: SettingsSection = .general
-    var currentPane: SettingsPaneView?
     /// 外观 / 渲染档观察者（换主题后整窗必须立刻变）
     private var appearanceObserver: NSObjectProtocol?
     private var renderTierObserver: NSObjectProtocol?
@@ -53,6 +56,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         rootView = makeContentView()
         window.contentView = rootView
         window.center()
+        registerPanes()
         select(.general)
         observeAppearanceChanges()
     }
@@ -70,6 +74,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     // MARK: - 对外入口
+
+    /// 当前分类的页（未装配 / 已拆树时为 nil）
+    ///
+    /// 由容器推导而不是另存一份字段：页被释放后立刻读到 nil，
+    /// 不会留一个指向已释放视图的悬垂引用。
+    var currentPane: SettingsPaneView? {
+        guard let key = paneHost.currentKey else { return nil }
+        return paneHost.pane(for: key) as? SettingsPaneView
+    }
 
     /// 打开窗口并可指定分类
     func show(section: SettingsSection? = nil) {
@@ -122,35 +135,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     // MARK: - 切页
 
     /// 切到指定分类（重建该页并刷新）
+    ///
+    /// 每次切分类都重建，含重复点同一分类：与改造前一致（页面「切走即释放」的语义不变）。
     func select(_ section: SettingsSection) {
         guard modules.module(for: section) != nil else {
-            logger.warning("设置页缺少装配声明：\(section.rawValue)")
+            logger.warning("设置页缺少装配声明：(section.rawValue)")
             return
         }
-        currentSection = section
         for (itemSection, item) in items {
             item.isSelected = (itemSection == section)
         }
-        guard let pane = modules.makePane(for: section) else { return }
-        currentPane?.removeFromSuperview()
-        currentPane = pane
-        pane.translatesAutoresizingMaskIntoConstraints = false
-        contentContainer.subviews.forEach { $0.removeFromSuperview() }
-        contentContainer.addSubview(pane)
-        NSLayoutConstraint.activate([
-            pane.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor,
-                                          constant: SettingsTheme.contentInset),
-            pane.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor,
-                                           constant: -SettingsTheme.contentInset),
-            pane.topAnchor.constraint(equalTo: contentContainer.topAnchor,
-                                      constant: SettingsTheme.contentInset),
-            pane.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor,
-                                         constant: -SettingsTheme.contentInset),
-        ])
-        pane.refresh()
-        // 切页过渡：页头与卡片逐张淡入 + 上移（跟随「减弱动态效果」与渲染档，见 MotionKit）。
-        // 不做过渡时整块内容硬切，11 个分类之间切换会显得很「表格」。
-        pane.page.animateEntrance()
+        paneHost.show(section, rebuild: true)
     }
 
     // MARK: - 跟随外观 / 渲染档
@@ -208,9 +203,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         // 关闭即拆视图树：isReleasedWhenClosed = false 时窗口壳会被 NSApp 继续持有，
         // 只要 contentView 还挂着，整棵设置页（侧栏 + 页容器 + 卡片）就跟着一起常驻。
         // 实测反复开合设置时 KVO 依赖 / 布局约束 / 约束引擎对象只增不减，就是这棵树没断。
+        // 与面板收起不同，这里连当前页一起交还：这棵树以后不用了，下次打开会重建。
+        paneHost.releaseEverything()
         window.contentView = nil
         rootView = nil
-        currentPane = nil
         items.removeAll()
         onClose?()
     }

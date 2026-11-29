@@ -36,9 +36,41 @@ public struct PaneAssemblyLedger<Key: Hashable> {
 
     /// 释放某分页 —— 从「已装配」里移除（装配次数保留，供内存策略观测重建了几次）
     ///
-    /// 面板收起 / 切走后释放非当前页：内存优先，下次切回按首次装配路径重建，
-    /// 装配回调与首屏数据都会重新走一遍。释放后再 requestAssembly 必须返回 true。
+    /// 释放的是「既不是当前页也不常驻」的页（口径见 `keptKeys`）：内存优先，
+    /// 下次切回按首次装配路径重建，装配回调与首屏数据都会重新走一遍。
+    /// 释放后再 requestAssembly 必须返回 true。
     public mutating func release(_ key: Key) {
         assembledKeys.remove(key)
+    }
+}
+
+// MARK: - 保留与释放集合（装配容器 AssemblablePaneHost 与测试共用）
+
+extension PaneAssemblyLedger {
+
+    /// 保留集合 —— 当前页 ∪ 常驻页 ∪ 显式豁免
+    ///
+    /// **当前页恒在保留集合里**，不靠调用方自己记得传：面板收起时若把当前页一起释放，
+    /// 下次打开就是「当前分页 = 系统页、视图树里只剩网络页」的整页空白，而切换分页的入口
+    /// 又因为「分页没变」早退不重建（真机实测过一轮，重启 app 才恢复）。
+    /// 常驻是「与当前页无关也要留住」的页（面板 = 网络页，设置 = 空集）。
+    public static func keptKeys(current: Key?,
+                                resident: Set<Key>,
+                                keeping extra: Set<Key> = []) -> Set<Key> {
+        var kept = resident.union(extra)
+        if let current { kept.insert(current) }
+        return kept
+    }
+
+    /// 待释放的页 —— 已装配 − 保留集合（当前页恒不在结果里）
+    ///
+    /// - Parameter current: 当前页；传 nil 表示「只按常驻算」的诊断口径（容器不这样用）。
+    /// 未装配的 key 永远不在结果里：未知 key 不会让调用方去释放不存在的东西。
+    public func keysToRelease(current: Key?,
+                              resident: Set<Key>,
+                              keeping extra: Set<Key> = []) -> Set<Key> {
+        assembledKeys.subtracting(Self.keptKeys(current: current,
+                                                resident: resident,
+                                                keeping: extra))
     }
 }

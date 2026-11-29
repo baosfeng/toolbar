@@ -81,11 +81,10 @@ extension MenuPanelController {
         lastCloseDate = Date()
         // 收起后清空键盘焦点，下次展开从第一行开始
         content.resetKeyboardFocus()
-        // 收起期间只留默认首屏（网络页）：其余页（系统页单独约 28 MB）没人看，
-        // 下次切回按首次装配路径重建；保留首屏是为了下次打开面板零延迟。
-        content.releasePanes(except: [.network])
-        // 释放后的空闲页留在 malloc 池里不会自动还给系统（实测关面板后 footprint 不降），
-        // 关面板是低频动作，这里付一次压力释放，把整页视图树的占用真正还回去。
-        MemoryReclaimer.releaseFreePages()
+        // 收起期间只留常驻页（网络页）与当前页：其余页（系统页单独约 28 MB）没人看，
+        // 下次切回按首次装配路径重建。当前页不能释放：释放了下次打开就是「当前分页
+        // 已被选中、内容区却整块空白」，而切换分页的入口又会因为「分页没变」早退不重建。
+        // 空闲页的压力释放由容器内部完成（见 AssemblablePaneHost.releaseAll）。
+        content.releasePanes(except: [])
     }
 }
