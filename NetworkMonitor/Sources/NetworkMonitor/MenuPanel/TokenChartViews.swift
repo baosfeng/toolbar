@@ -247,7 +247,8 @@ final class TokenBarsView: NSView {
                        ticks: TokenChartGeometry.ticks(scale: scale).map {
                            ChartSpec.Axis.Tick(fraction: $0.fraction, text: $0.text)
                        },
-                       minimumGutter: TokenBarsView.minScaleGutter)
+                       minimumGutter: TokenBarsView.minScaleGutter,
+                       gutterPadding: TokenChartGeometry.gutterPadding)
     }
 
     /// 悬停：整列命中后描一道边（柱色不动、不叠色），系统 toolTip 与描边同一列

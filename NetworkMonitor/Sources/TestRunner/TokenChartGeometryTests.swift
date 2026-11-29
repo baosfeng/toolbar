@@ -8,6 +8,8 @@ func runTokenChartGeometryTests() {
     print("🧪 Testing Token 主图刻度（网格档位 / 三档位置 / 缩写文案）...")
 
     assertEqual(TokenChartGeometry.gridFractions, [0.25, 0.5, 0.75, 1.0], "4 条网格档位（改前口径）")
+    // 改前刻度栏宽 = 最宽标签 + 5；基础层默认间隙 4，业务必须显式传 5 才不窄 1pt
+    assertEqual(TokenChartGeometry.gutterPadding, 5, "刻度文字与绘图区间隙沿用改前的 5pt")
 
     let ticks = TokenChartGeometry.ticks(scale: 1000)
     assertEqual(ticks.count, 3, "三档刻度")
