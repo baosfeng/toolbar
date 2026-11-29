@@ -150,6 +150,8 @@ main.swift → AppDelegate → AppCoordinator（组合根，唯一允许 new 具
 | 进度条 / 圆点 / 圆角底 / 分隔线 | `DrawnInk` |
 | 文字尺寸与绘制 | `DrawnTextRun`（尺寸走 `DrawnTextMeasurer` 缓存，不要自己调 `size()`） |
 | 文字输入框、滚动容器、弹窗、菜单 | 保留 AppKit（`NSSearchField` / `NSScrollView` / `NSPopover` / `NSMenu`） |
+| SF Symbol 图标（原始 / 带字号 / palette 着色 / 模板上色） | `IconCatalog`（唯一入口，自带缓存） |
+| 趋势线 / 面积图 / 柱状图 | `ChartView` + `ChartSpec`（业务只给数据与语义色，缓存与过渡动画内建） |
 
 规矩：
 - **一行 = 零视图**。不要为每一行再建 NSView / NSTextField，行由 `DrawnRowList` 一次 `draw` 画完。
@@ -160,8 +162,11 @@ main.swift → AppDelegate → AppCoordinator（组合根，唯一允许 new 具
 - 纯口径（分级 / 行数 / 拼接规则）抽到 `NetworkMonitorUI` 里的 enum 再让视图引用，不要在视图里写真值让测试够不着。
 - 自绘视图默认非 flipped：自上而下排版时必须 `override var isFlipped: Bool { true }`，否则内容会从底部长上来。
 - 大小字号混排（19pt 数值 + 9.5pt 单位）用 `DrawnTextRun.draw(baselineAt:)` 共基线，不要各画各的居中。
+- 图标只从 `IconCatalog.*` 取：直接 `NSImage(systemSymbolName:)` 每次都会重新解析 SVG（每枚约 60 个 CoreSVG 对象常驻不释放），架构守卫第 4 类判据会拦。分页的装配与释放同样由容器负责，页面不写 `removeFromSuperview`。
+- 图表走 `ChartView`（`ChartSpec` 声明 + `ChartMath` 几何），不要在页面里重写 `draw` 画折线/柱：归一化、空数据底线、位图缓存与过渡动画都在基础层。
 
-设计说明与实测数据见 [自绘组件库](../../../docs/设计/自绘组件库.md)。
+设计说明与实测数据见 [自绘组件库](../../../docs/设计/自绘组件库.md)、
+[UI 基础层：图标入口与内存纪律](../../../docs/设计/基础设施-图标与内存.md)。
 
 ## 测试纪律
 

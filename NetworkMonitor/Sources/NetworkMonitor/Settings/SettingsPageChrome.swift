@@ -13,7 +13,7 @@ final class SettingsPageIconView: NSView {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         let imageView = NSImageView()
-        imageView.image = SymbolImageCache.symbol(symbolName)
+        imageView.image = IconCatalog.image(symbolName)
         imageView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
         imageView.contentTintColor = SettingsTheme.accent
         imageView.translatesAutoresizingMaskIntoConstraints = false

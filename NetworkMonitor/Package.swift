@@ -145,6 +145,8 @@ let package = Package(
             dependencies: [
                 "NetworkMonitorCore",
                 "NetworkMonitorUI",
+                // 设计系统：断言图标唯一入口 IconCatalog 的缓存行为（同输入复用 / 超限清空）
+                "NetworkMonitorDesign",
                 "NetworkMonitorFeatureBilling",
                 "NetworkMonitorFeatureFeedback",
                 "NetworkMonitorFeatureDiagnostics",

@@ -204,7 +204,7 @@ final class MenuPanelToggleRow: MenuPanelRow {
     func update(isOn: Bool) {
         let symbol = isOn ? "checkmark" : "circle"
         let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-        iconView.image = NSImage(systemSymbolName: symbol, accessibilityDescription: isOn ? "已开启" : "已关闭")?
+        iconView.image = IconCatalog.image(symbol, accessibilityDescription: isOn ? "已开启" : "已关闭")?
             .withSymbolConfiguration(config)
         iconView.contentTintColor = isOn ? MenuPanelStyle.accentColor : .secondaryLabelColor
         stateLabel.stringValue = isOn ? "已开启" : "已关闭"

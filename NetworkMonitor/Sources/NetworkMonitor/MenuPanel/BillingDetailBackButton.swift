@@ -14,7 +14,7 @@ final class BillingDetailBackButton: NSButton {
         isBordered = false
         bezelStyle = .regularSquare
         contentTintColor = PaneCardStyle.secondaryText
-        if let image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: nil) {
+        if let image = IconCatalog.image("chevron.left") {
             let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
             self.image = image.withSymbolConfiguration(config) ?? image
             imagePosition = .imageLeading

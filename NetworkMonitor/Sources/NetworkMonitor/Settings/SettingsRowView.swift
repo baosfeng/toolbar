@@ -82,7 +82,7 @@ final class SettingsRowView: NSView {
     /// 给行首配图标；符号为 nil 或解析不出来时整槽隐藏（不留空位）
     private func applyIcon(symbolName: String?) {
         guard let symbolName,
-              let image = SymbolImageCache.symbol(symbolName) else {
+              let image = IconCatalog.image(symbolName) else {
             iconView.image = nil
             iconView.isHidden = true
             return

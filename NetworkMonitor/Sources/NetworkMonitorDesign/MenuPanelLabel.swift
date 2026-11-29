@@ -43,10 +43,9 @@ package enum MenuPanelLabel {
     /// 实测约 3.9:1，达不到 4.5:1，且与其它页的文字色不是同一个取值。
     package static func symbol(_ name: String, pointSize: CGFloat = 12,
                        color: NSColor = PaneCardStyle.secondaryText) -> NSImageView? {
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return nil }
-        let config = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
+        guard let image = IconCatalog.image(name, pointSize: pointSize, weight: .regular) else { return nil }
         let imageView = NSImageView()
-        imageView.image = image.withSymbolConfiguration(config) ?? image
+        imageView.image = image
         imageView.contentTintColor = color
         imageView.imageScaling = .scaleProportionallyDown
         imageView.translatesAutoresizingMaskIntoConstraints = false

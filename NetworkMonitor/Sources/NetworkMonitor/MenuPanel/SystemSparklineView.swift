@@ -1,4 +1,5 @@
 import AppKit
+import NetworkMonitorDesign
 
 // MARK: - 迷你折线
 
@@ -6,28 +7,34 @@ import AppKit
 ///
 /// 折线下方是**同族纵向渐变**（顶部浓、底部透明）：面积让「高低」一眼可读，
 /// 渐变把色相数量压住（定稿 B 手法），不再用整块 20% 平涂。
+///
+/// 绘制本身已收口到 `ChartView`（`NetworkMonitorDesign`）：归一化、路径、位图缓存与
+/// 数据变化的过渡动画都在基础层，这里只把「语义色 + 数据」翻译成一份 `ChartSpec`。
 final class SystemSparklineView: NSView {
 
     /// 采样值（越靠后越新）
     var values: [Double] = [] {
         didSet {
             guard values != oldValue else { return }
-            needsDisplay = true
+            applySpec()
         }
     }
 
     /// 折线色（语义色，深浅色自适应）
     var lineColor: NSColor = SystemPalette.cpu {
-        didSet { needsDisplay = true }
+        didSet { applySpec() }
     }
 
     /// 固定纵轴上限（nil = 取自身最大值）
     var fixedMaximum: Double? {
-        didSet { needsDisplay = true }
+        didSet { applySpec() }
     }
 
     /// 是否在折线下方填充同族渐变面积
     private let fillsArea: Bool
+
+    /// 图表内核（几何 / 缓存 / 动画都在它内部，见 docs/设计/基础设施-图表.md）
+    private let chart = ChartView()
 
     /// - Parameter lineColor: nil 时取 CPU 族主色（默认参数在非隔离上下文求值，
     ///   不能直接写 `SystemPalette.cpu`，否则 Swift 6 报「main actor-isolated 属性」错误）
@@ -39,20 +46,37 @@ final class SystemSparklineView: NSView {
         heightAnchor.constraint(equalToConstant: height).isActive = true
         setAccessibilityRole(.image)
         setAccessibilityLabel("趋势曲线")
+        installChart()
+        applySpec()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override var isFlipped: Bool { true }
+    /// 内核铺满本视图（高度由外部约束决定）
+    private func installChart() {
+        chart.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(chart)
+        NSLayoutConstraint.activate([
+            chart.leadingAnchor.constraint(equalTo: leadingAnchor),
+            chart.trailingAnchor.constraint(equalTo: trailingAnchor),
+            chart.topAnchor.constraint(equalTo: topAnchor),
+            chart.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
 
-    override func draw(_ dirtyRect: NSRect) {
-        // 绘制只留一份（SystemChartDrawing）：自绘卡片复用同一个函数，两条路径不会画出两种图
-        SystemChartDrawing.drawSparkline(values: values, in: bounds, lineColor: lineColor,
-                                         fixedMaximum: fixedMaximum, fillsArea: fillsArea,
-                                         trackColor: SystemPalette.track)
+    /// 把「数据 + 语义色」翻译成声明（业务不关心路径、缓存、动画）
+    private func applySpec() {
+        chart.spec = ChartSpec(kind: .sparkline,
+                               values: values,
+                               maximum: fixedMaximum,
+                               style: .init(line: lineColor,
+                                            fill: fillsArea ? lineColor : nil,
+                                            track: SystemPalette.track,
+                                            lineWidth: 1.5))
     }
 }
+
 
 // MARK: - 面积图
 

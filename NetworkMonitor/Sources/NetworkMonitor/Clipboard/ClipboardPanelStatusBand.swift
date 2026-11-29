@@ -199,9 +199,9 @@ final class ClipboardPanelStatusBand: NSView {
     @objc private func openAccessibility() { onOpenAccessibility?() }
 
     private static func warningSymbol() -> NSImage? {
-        let configuration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [NSColor.systemOrange]))
-        return NSImage(systemSymbolName: "exclamationmark.triangle",
-                       accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        IconCatalog.palette("exclamationmark.triangle",
+                            pointSize: 10,
+                            weight: .regular,
+                            color: .systemOrange)
     }
 }

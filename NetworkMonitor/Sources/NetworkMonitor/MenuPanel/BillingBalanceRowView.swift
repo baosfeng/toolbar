@@ -73,7 +73,7 @@ final class BillingBalanceRowView: MenuPanelRow {
         nameLabel.toolTip = name
         if let iconView {
             let config = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
-            iconView.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
+            iconView.image = IconCatalog.image(symbolName)?
                 .withSymbolConfiguration(config)
             iconView.contentTintColor = PaneCardStyle.accentText
         }

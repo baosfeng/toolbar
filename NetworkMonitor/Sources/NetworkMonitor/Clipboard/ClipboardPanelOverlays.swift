@@ -1,4 +1,5 @@
 import AppKit
+import NetworkMonitorDesign
 
 // MARK: - 剪贴板面板浮层（从 ClipboardPanelSupport 拆出，守住单文件体积上限）
 //
@@ -94,7 +95,7 @@ final class ClipboardGuideView: NSView {
         setAccessibilityLabel("剪贴板首次使用引导：\(ClipboardGuideText.firstLine)。\(ClipboardGuideText.secondLine)")
 
         let icon = NSImageView()
-        icon.image = NSImage(systemSymbolName: ClipboardGuideText.symbolName, accessibilityDescription: nil)?
+        icon.image = IconCatalog.image(ClipboardGuideText.symbolName)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 28, weight: .regular)
                 .applying(NSImage.SymbolConfiguration(paletteColors: [NSColor.tertiaryLabelColor])))
 

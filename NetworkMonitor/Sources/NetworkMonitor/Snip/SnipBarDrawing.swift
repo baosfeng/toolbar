@@ -1,6 +1,7 @@
 import AppKit
 import NetworkMonitorCore
 import NetworkMonitorUI
+import NetworkMonitorDesign
 
 // MARK: - 工具条基础绘制
 
@@ -14,11 +15,10 @@ enum SnipBarDrawing {
     ///
     /// inset 默认 6pt（30pt 按钮里图标 18pt）；常驻标签档按钮更大，传 1pt 让图标保持 20pt 左右。
     static func drawTool(_ tool: SnipTool, in rect: CGRect, alpha: CGFloat, inset: CGFloat = 6) {
-        let configuration = NSImage.SymbolConfiguration(pointSize: 15, weight: .medium)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
-        guard let image = NSImage(systemSymbolName: tool.symbolName,
-                                  accessibilityDescription: tool.displayName)?
-            .withSymbolConfiguration(configuration) else {
+        guard let image = IconCatalog.palette(tool.symbolName,
+                                              pointSize: 15,
+                                              weight: .medium,
+                                              color: .white) else {
             return
         }
         image.draw(in: rect.insetBy(dx: inset, dy: inset), from: .zero, operation: .sourceOver, fraction: alpha)
@@ -27,10 +27,7 @@ enum SnipBarDrawing {
     /// 画一个 SF Symbol（白色，按 alpha 淡化）—— 「更多」等非工具图标共用
     static func drawSymbol(_ name: String, in rect: CGRect, alpha: CGFloat,
                            description: String, inset: CGFloat = 9) {
-        let configuration = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: description)?
-            .withSymbolConfiguration(configuration) else {
+        guard let image = IconCatalog.palette(name, pointSize: 14, weight: .medium, color: .white) else {
             return
         }
         image.draw(in: rect.insetBy(dx: inset, dy: inset), from: .zero,

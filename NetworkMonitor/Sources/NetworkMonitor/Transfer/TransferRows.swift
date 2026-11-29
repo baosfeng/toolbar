@@ -48,7 +48,7 @@ final class MenuPanelTransferDeviceRow: MenuPanelRow {
         let symbol = device.isOnline ? "circle.fill" : "circle"
         let color = device.isOnline ? NSColor.systemGreen : NSColor.tertiaryLabelColor
         let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .medium)
-        statusDot.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+        statusDot.image = IconCatalog.image(symbol)?
             .withSymbolConfiguration(config)
         statusDot.contentTintColor = color
         nameLabel.textColor = device.isOnline ? .labelColor : MenuPanelStyle.secondaryText
@@ -138,8 +138,8 @@ final class MenuPanelTransferTaskRow: MenuPanelRow, NSDraggingSource {
         stateLabel.setContentHuggingPriority(.required, for: .horizontal)
 
         checkIcon.translatesAutoresizingMaskIntoConstraints = false
-        checkIcon.image = NSImage(systemSymbolName: "checkmark.circle.fill",
-                                  accessibilityDescription: "已完成")?
+        checkIcon.image = IconCatalog.image("checkmark.circle.fill",
+                                            accessibilityDescription: "已完成")?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
         checkIcon.contentTintColor = .systemGreen
         checkIcon.isHidden = session.state != .completed

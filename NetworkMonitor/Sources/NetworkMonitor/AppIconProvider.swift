@@ -1,5 +1,6 @@
 import AppKit
 import Darwin
+import NetworkMonitorDesign
 
 // MARK: - 进程 App 图标解析
 
@@ -90,8 +91,8 @@ enum AppIconProvider {
     static func placeholderIcon(size: CGFloat) -> NSImage? {
         let key = Int(size.rounded())
         if let cached = placeholderIconCache[key] { return cached }
-        let image = NSImage(systemSymbolName: "app.dashed", accessibilityDescription: "应用")
-            ?? NSImage(systemSymbolName: "questionmark.square.dashed", accessibilityDescription: "应用")
+        let image = IconCatalog.image("app.dashed", accessibilityDescription: "应用")
+            ?? IconCatalog.image("questionmark.square.dashed", accessibilityDescription: "应用")
         guard let image else { return nil }
         let config = NSImage.SymbolConfiguration(pointSize: size - 4, weight: .regular)
         let configured = image.withSymbolConfiguration(config) ?? image

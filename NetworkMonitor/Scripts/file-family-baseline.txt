@@ -1,7 +1,7 @@
 Clipboard/ClipboardCardFlowView 513 5
 Clipboard/ClipboardCardView 841 6
 Clipboard/ClipboardPanelController 678 8
-Clipboard/ClipboardPanelView 566 3
+Clipboard/ClipboardPanelView 567 3
 Discovery/UdpDiscoveryService 425 2
 DrawnUI/DrawnRowList 489 2
 Harness/HarnessMultiSourceScanner 338 2
@@ -39,6 +39,6 @@ Settings/SettingsWindow 476 2
 Snip/SnipController 1305 7
 Snip/SnipOverlayView 1357 7
 Snip/SnipToolBarView 449 3
-TestRunner/TestSuites 398 8
+TestRunner/TestSuites 400 8
 Token/TokenDerive 705 4
 Transfer/TransferController 383 2

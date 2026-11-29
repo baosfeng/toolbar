@@ -211,12 +211,7 @@ final class MenuTabBarView: NSView {
 
     /// 生成着色后的 SF Symbol（palette 配置直接决定颜色，避免模板色歧义）
     private func tabIcon(_ tab: MenuPanelTab, color: NSColor) -> NSImage? {
-        guard let base = NSImage(systemSymbolName: tab.symbolName, accessibilityDescription: tab.title) else {
-            return nil
-        }
-        let sizeConfig = NSImage.SymbolConfiguration(pointSize: 10, weight: .medium)
-        let colorConfig = NSImage.SymbolConfiguration(paletteColors: [color])
-        return base.withSymbolConfiguration(sizeConfig.applying(colorConfig)) ?? base
+        IconCatalog.palette(tab.symbolName, pointSize: 10, weight: .medium, color: color)
     }
 
     // MARK: - 交互

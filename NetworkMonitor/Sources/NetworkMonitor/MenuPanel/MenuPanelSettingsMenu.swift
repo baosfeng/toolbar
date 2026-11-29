@@ -1,5 +1,6 @@
 import AppKit
 import NetworkMonitorCore
+import NetworkMonitorDesign
 
 // MARK: - 标题栏设置菜单
 
@@ -24,8 +25,8 @@ extension MenuPanelView: NSMenuDelegate {
 
         // 第 0 项是 pullsDown 模式的标题位，只承载齿轮图标
         settingsButton.addItem(withTitle: "")
-        settingsButton.item(at: 0)?.image = NSImage(systemSymbolName: "gearshape",
-                                                    accessibilityDescription: "设置")?
+        settingsButton.item(at: 0)?.image = IconCatalog.image("gearshape",
+                                                             accessibilityDescription: "设置")?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .medium))
 
         // 剪贴板历史没有分页了：这里是它从菜单面板进入的唯一入口（独立浮层由全局快捷键唤起）

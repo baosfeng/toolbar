@@ -39,6 +39,7 @@ echo "面板分页脚手架：id=${TAB_ID} / 中文名=${TITLE} / 类名=${PASCA
 render_pane() {
     sed -e "s/__PASCAL__/${PASCAL}/g" -e "s/__TAB_ID__/${TAB_ID}/g" -e "s|__TITLE__|${TITLE}|g" <<'SWIFT'
 import AppKit
+import NetworkMonitorDesign
 
 // MARK: - __TITLE__页
 
@@ -53,6 +54,10 @@ import AppKit
 /// - 枚举编号：MenuTabBarView.swift 的 MenuPanelTab
 /// - 稳定 id：PanelTabCatalog.swift 的 stableIDs
 /// - 装配件（造页 / 挂回调 / 首屏补数）：PaneModule.swift 的 makeModule(for:)
+///
+/// 图标：一律 `IconCatalog.image(...)` / `.palette(...)`（见 docs/设计/基础设施-图标与内存.md），
+/// 不要直接写 NSImage(systemSymbolName:) —— 架构守卫第 4 类判据会拦。
+/// 装配与释放由容器负责（切走 / 收起即释放非当前页），页面本身不要写 removeFromSuperview。
 final class __PASCAL__PaneView: MenuPanelPaneView {
 
     // MARK: 子视图

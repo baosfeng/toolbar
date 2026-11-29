@@ -14,22 +14,11 @@ import NetworkMonitorUI
 @MainActor
 package enum DrawnSymbolRun {
 
-    /// 缓存上限（超过即整体清空：符号种类个位数，不做 LRU）
-    private static let cacheLimit = 64
-
-    /// 命名符号图缓存（键 = 符号名 | 点尺寸 | 颜色描述）
-    private static var symbolCache: [String: NSImage] = [:]
-
-    /// 模板上色图缓存（键 = 图标对象身份 + 着色描述）
-    private static var tintCache: [TintKey: NSImage] = [:]
-
-    /// 模板上色缓存的键：图标按对象身份（图标由 AppIconProvider / 符号缓存复用，身份稳定）+ 着色描述
-    private struct TintKey: Hashable {
-        let image: ObjectIdentifier
-        let tint: String
-    }
-
     // MARK: 取图
+    //
+    // 缓存实现统一在 `IconCatalog`（全项目唯一图标入口）：自绘路径与视图路径
+    // 各存一份会让同一枚 symbol 被解析两次、两份缓存各自占内存。
+
 
     /// 按 pointSize + palette 着色生成 SF Symbol（带缓存）
     ///
@@ -38,32 +27,12 @@ package enum DrawnSymbolRun {
     ///   - color: 着色（写进 palette，绘制时按当前外观解析）
     ///   - pointSize: 点尺寸
     package static func symbol(named name: String, color: NSColor, pointSize: CGFloat) -> NSImage? {
-        let key = DrawnSymbolCacheKey.symbol(name: name, pointSize: pointSize,
-                                             colorDescription: color.description)
-        if let hit = symbolCache[key] { return hit }
-        guard let base = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return nil }
-        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
-        let configured = base.withSymbolConfiguration(configuration) ?? base
-        if symbolCache.count >= cacheLimit { symbolCache.removeAll(keepingCapacity: true) }
-        symbolCache[key] = configured
-        return configured
+        IconCatalog.palette(name, pointSize: pointSize, color: color)
     }
 
-    /// 模板图按 tint 上色（带缓存；非模板图原样返回）
+    /// 模板图按 tint 上色（缓存已收敛到 IconCatalog；非模板图原样返回）
     static func tinted(_ image: NSImage, tint: NSColor?) -> NSImage {
-        guard image.isTemplate, let tint else { return image }
-        let key = TintKey(image: ObjectIdentifier(image), tint: tint.description)
-        if let hit = tintCache[key] { return hit }
-        let tinted = NSImage(size: image.size, flipped: false) { rect in
-            image.draw(in: rect)
-            tint.set()
-            rect.fill(using: .sourceAtop)
-            return true
-        }
-        if tintCache.count >= cacheLimit { tintCache.removeAll(keepingCapacity: true) }
-        tintCache[key] = tinted
-        return tinted
+        IconCatalog.tinted(image, tint: tint) ?? image
     }
 
     // MARK: 绘制

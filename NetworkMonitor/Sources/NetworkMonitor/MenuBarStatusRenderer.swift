@@ -108,10 +108,10 @@ enum MenuBarStatusRenderer {
 
     /// SF Symbol → 文本附件（基线略降 1pt，与数字对齐）
     ///
-    /// 图像走 `SymbolImageCache`：状态栏每秒重绘，网速数值每秒都变，
+    /// 图像走 `IconCatalog`（唯一图标入口）：状态栏每秒重绘，网速数值每秒都变，
     /// 若每次都重新解析 SVG，CoreSVG 对象会随时间线性累积（实测 1 小时 20–40 MB）。
     private static func iconAttachment(symbol: String, fontSize: CGFloat) -> NSTextAttachment? {
-        guard let image = SymbolImageCache.image(named: symbol, pointSize: fontSize - 1) else { return nil }
+        guard let image = IconCatalog.image(symbol, pointSize: fontSize - 1) else { return nil }
         let attachment = NSTextAttachment()
         attachment.image = image
         attachment.bounds = CGRect(x: 0, y: -1.5, width: image.size.width, height: image.size.height)

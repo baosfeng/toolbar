@@ -1,4 +1,5 @@
 import AppKit
+import NetworkMonitorDesign
 
 // MARK: - 二级页返回按钮（‹ Token）
 
@@ -13,7 +14,7 @@ final class TokenDetailBackButton: NSButton {
         isBordered = false
         bezelStyle = .regularSquare
         contentTintColor = TokenPaneStyle.secondaryText
-        if let image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: nil) {
+        if let image = IconCatalog.image("chevron.left") {
             let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
             self.image = image.withSymbolConfiguration(config) ?? image
             imagePosition = .imageLeading

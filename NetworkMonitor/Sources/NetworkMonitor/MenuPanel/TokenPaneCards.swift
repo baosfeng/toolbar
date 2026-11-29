@@ -290,7 +290,7 @@ final class TokenTextButton: NSButton {
                 toolTip: String, accessibility: String) {
         let config = NSImage.SymbolConfiguration(pointSize: TokenPaneStyle.textButtonFont.pointSize,
                                                  weight: .semibold)
-        let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
+        let symbol = IconCatalog.image(symbolName)?
             .withSymbolConfiguration(config)
         self.toolTip = toolTip
         setAccessibilityLabel(accessibility)

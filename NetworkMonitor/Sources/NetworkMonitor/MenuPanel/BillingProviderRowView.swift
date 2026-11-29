@@ -162,7 +162,7 @@ final class BillingProviderRowView: MenuPanelRow {
     private func applyIcon(_ symbolName: String) {
         guard let iconView else { return }
         let config = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
-        iconView.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
+        iconView.image = IconCatalog.image(symbolName)?
             .withSymbolConfiguration(config)
         iconView.contentTintColor = PaneCardStyle.accentText
     }

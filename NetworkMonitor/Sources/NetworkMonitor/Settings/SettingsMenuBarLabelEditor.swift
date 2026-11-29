@@ -121,7 +121,7 @@ final class SettingsMenuBarLabelEditor {
         // 「磁盘 I/O · 写」是同一项的第二片段，没有独立符号，不画
         let icon = NSImageView()
         if let iconMetric,
-           let image = NSImage(systemSymbolName: iconMetric.symbolName, accessibilityDescription: nil) {
+           let image = IconCatalog.image(iconMetric.symbolName) {
             icon.image = image
             icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
             icon.contentTintColor = SettingsTheme.textTertiary

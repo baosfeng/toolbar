@@ -1,6 +1,7 @@
 import AppKit
 import NetworkMonitorCore
 import NetworkMonitorUI
+import NetworkMonitorDesign
 
 // MARK: - 面板视图子视图构建（从 ClipboardPanelView 拆出，守住单文件 15 KiB 上限）
 //
@@ -206,7 +207,7 @@ extension ClipboardPanelView {
 
     func symbolImage(named name: String, color: NSColor,
                      pointSize: CGFloat = 10) -> NSImage? {
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return nil }
+        guard let image = IconCatalog.image(name) else { return nil }
         let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
             .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         return image.withSymbolConfiguration(configuration) ?? image

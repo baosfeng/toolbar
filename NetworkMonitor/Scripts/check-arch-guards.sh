@@ -8,6 +8,10 @@
 #   2. 依赖方向：NetworkMonitorCore 与 NetworkMonitorUI 不得 import AppKit
 #      （UI 要能被 TestRunner 直接断言，Core 要能脱离 AppKit 复用）。
 #   3. Core / UI 里不得出现 print(（日志统一走 LoggingService）。
+#   4. SF Symbol 只能从 IconCatalog 取：除 IconCatalog 自身外，Sources/ 里不得出现
+#      NSImage(systemSymbolName:)。每次直接解析都重新解一遍 SVG（每枚约 60 个 CoreSVG
+#      对象常驻不释放），菜单栏每秒重绘与设置页反复打开都踩过这个坑；收口成门禁后
+#      新业务想绕开缓存会直接失败，不靠记性。
 #
 # 用法：bash NetworkMonitor/Scripts/check-arch-guards.sh     # 全绿 exit 0
 # 纯只读：不格式化、不修改任何文件。
@@ -58,8 +62,19 @@ ${hits}
     fi
 done
 
+# 4) 图标唯一入口：SF Symbol 解析只许走 IconCatalog（白名单：IconCatalog 自身 + 测试目标）
+hits=$(grep -rn 'NSImage(systemSymbolName:' "$SOURCES_DIR" --include='*.swift' \
+    | grep -v "$SOURCES_DIR/NetworkMonitorDesign/IconCatalog.swift" \
+    | grep -v "$SOURCES_DIR/TestRunner/" || true)
+if [ -n "$hits" ]; then
+    failed=$((failed + 1))
+    report="${report}SF Symbol 必须从 IconCatalog 取（否则每次解析都重新解 SVG）：
+${hits}
+"
+fi
+
 if [ "$failed" -eq 0 ]; then
-    echo "✅ 架构守卫通过：样板 switch 0 处 / Core 与 UI 无 AppKit 依赖 / 无 print"
+    echo "✅ 架构守卫通过：样板 switch 0 处 / Core 与 UI 无 AppKit 依赖 / 无 print / 图标唯一入口"
     exit 0
 fi
 
