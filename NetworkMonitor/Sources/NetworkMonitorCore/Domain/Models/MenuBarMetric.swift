@@ -130,15 +130,20 @@ public enum MenuBarMetric: String, CaseIterable, Sendable {
         self == .diskIO ? "W " : nil
     }
 
-    /// SF Symbol 名 —— 供设置页「逐项自定义」每行出图标（可选，取不到就不给图）
+    /// 该项的 SF Symbol 名 —— **每一项必有、且两两不同**
+    ///
+    /// 三处 UI 共用这一份：设置页「菜单栏指标」每行行首、逐项自定义弹窗每行，
+    /// 以及勾选「图标」后菜单栏自绘的前缀。所以它是「设置页看到的图标 ==
+    /// 菜单栏出现的图标」的唯一真源，不按标题另建白名单。
+    ///
+    /// 为什么是非可选：缺一个就会静默降级成「这行没有图标」或「勾了图标仍显示文字前缀」，
+    /// 都不报错、只少一点东西。穷尽 switch + 非可选让漏配变成编译错误；
+    /// 「两两不同」由 MenuBarMetricIconTests 守住（撞车等于两个指标长得一样）。
     ///
     /// 菜单栏本身不渲染这些符号：`NSStatusBarButton` 只有一枚 `image` + 一段标题，
-    /// 17 项各出一枚图标、还要与 ⚠️ / ⏸ 前缀逐片段混排，只能自绘整条状态栏图 —— 属另一件事，
-    /// 见设置页「菜单栏标签」行的副标题说明。
-    ///
-    /// 消费者：MenuBarStatusRenderer（设置页逐项勾选「图标」后，菜单栏整条内容自绘，
-    /// 该项的前缀换成这枚符号、数值保留）。未勾选的项仍走纯文本路径。
-    public var symbolName: String? {
+    /// 17 项各出一枚图标、还要与 ⚠️ / ⏸ 前缀逐片段混排，只能自绘整条状态栏图
+    /// （未勾选「图标」的项仍走纯文本路径）。
+    public var symbolName: String {
         switch self {
         case .upSpeed: return "arrow.up"
         case .downSpeed: return "arrow.down"

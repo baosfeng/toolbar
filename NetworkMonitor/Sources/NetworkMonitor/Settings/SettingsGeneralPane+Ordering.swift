@@ -35,7 +35,8 @@ extension SettingsGeneralPane {
             toggle.setAccessibilityLabel(metric.displayName)
             metricByToggle[toggle] = metric
 
-            let row = SettingsRowView(title: metric.displayName)
+            // 行首图标与菜单栏勾选「图标」后出现的前缀同源，17 项两两不同
+            let row = SettingsRowView(title: metric.displayName, symbolName: metric.symbolName)
             row.trailingStack.addArrangedSubview(toggle)
             ordered.addRow(id: metric.rawValue,
                            row: row,

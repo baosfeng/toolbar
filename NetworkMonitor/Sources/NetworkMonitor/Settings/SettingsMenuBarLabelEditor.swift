@@ -117,7 +117,17 @@ final class SettingsMenuBarLabelEditor {
         field.font = SettingsTheme.rowValueFont
         field.setAccessibilityLabel(title + "前缀")
         fields[key] = field
-        var views: [NSView] = [label, field]
+        // 行首图标与设置页列表、菜单栏前缀同源（MenuBarMetric.symbolName）；
+        // 「磁盘 I/O · 写」是同一项的第二片段，没有独立符号，不画
+        let icon = NSImageView()
+        if let iconMetric,
+           let image = NSImage(systemSymbolName: iconMetric.symbolName, accessibilityDescription: nil) {
+            icon.image = image
+            icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+            icon.contentTintColor = SettingsTheme.textTertiary
+            icon.widthAnchor.constraint(equalToConstant: 16).isActive = true
+        }
+        var views: [NSView] = [icon, label, field]
         if let iconMetric {
             let toggle = NSButton(checkboxWithTitle: "图标", target: nil, action: nil)
             toggle.font = SettingsTheme.rowSubtitleFont

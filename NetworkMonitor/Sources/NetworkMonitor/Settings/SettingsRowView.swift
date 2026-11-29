@@ -15,12 +15,18 @@ final class SettingsRowView: NSView {
                                                  color: SettingsTheme.textPrimary)
     private let subtitleLabel = MenuPanelLabel.text("", font: SettingsTheme.rowSubtitleFont,
                                                     color: SettingsTheme.textTertiary)
-    /// 行首小图标（按 SettingsRowIconMap 白名单取；未命中就不画，不留空位）
+    /// 行首小图标（显式符号优先，否则查 SettingsRowIconMap 白名单；都没有就不画，不留空位）
     private let iconView = NSImageView()
     /// 右侧控件容器（外部往里塞一个视图）
     let trailingStack = NSStackView()
+    /// 显式指定的符号名（nil = 按标题查白名单）
+    ///
+    /// 菜单栏指标这类「符号有权威来源」的行走这条路：图标与它上屏时用的符号必须是同一条
+    /// （见 MenuBarMetric.symbolName），不靠标题再登记一份、避免两处真源。
+    private let explicitSymbol: String?
 
-    init(title: String, subtitle: String? = nil) {
+    init(title: String, subtitle: String? = nil, symbolName: String? = nil) {
+        self.explicitSymbol = symbolName
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         titleLabel.stringValue = title
@@ -37,8 +43,8 @@ final class SettingsRowView: NSView {
         labels.alignment = .leading
         labels.spacing = SettingsTheme.rowLabelSpacing
 
-        // 行首图标：14pt 符号放在 16pt 宽的槽里，没配图标的行整槽隐藏，不占宽
-        configureIcon(for: title)
+        // 行首图标：13pt 符号放在 16pt 宽的槽里，没配图标的行整槽隐藏，不占宽
+        applyIcon(symbolName: symbolName ?? SettingsRowIconMap.symbol(for: title))
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconView.widthAnchor.constraint(equalToConstant: 16).isActive = true
         let leading = NSStackView(views: [iconView, labels])
@@ -73,16 +79,19 @@ final class SettingsRowView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// 按 SettingsRowIconMap 的白名单给行配图标；没有对应符号时整槽隐藏（不留空位）
-    private func configureIcon(for title: String) {
-        guard let name = SettingsRowIconMap.symbol(for: title),
-              let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) else {
+    /// 给行首配图标；符号为 nil 或解析不出来时整槽隐藏（不留空位）
+    private func applyIcon(symbolName: String?) {
+        guard let symbolName,
+              let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) else {
+            iconView.image = nil
             iconView.isHidden = true
             return
         }
         iconView.image = image
-        iconView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
-        iconView.contentTintColor = SettingsTheme.ghost
+        // 13pt 填满 16pt 槽；颜色给三级色而不是 ghost —— ghost 在白卡上对比约 2:1，
+        // 小符号（日历、表盘）会糊成灰点，等于「有图标但看不出来」
+        iconView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        iconView.contentTintColor = SettingsTheme.textTertiary
         iconView.isHidden = false
     }
 
@@ -158,7 +167,7 @@ final class SettingsRowView: NSView {
     func update(title: String? = nil, subtitle: String?) {
         if let title {
             titleLabel.stringValue = title
-            configureIcon(for: title)
+            applyIcon(symbolName: explicitSymbol ?? SettingsRowIconMap.symbol(for: title))
         }
         subtitleLabel.stringValue = subtitle ?? ""
         subtitleLabel.isHidden = subtitle == nil

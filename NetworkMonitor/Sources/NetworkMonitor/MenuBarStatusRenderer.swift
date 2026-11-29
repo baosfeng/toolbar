@@ -74,7 +74,9 @@ enum MenuBarStatusRenderer {
                                        labelStyle: MenuBarLabelStyle,
                                        customLabels: [String: String],
                                        fontSize: CGFloat) -> NSAttributedString {
-        let font = NSFont.menuBarFont(ofSize: fontSize) ?? NSFont.systemFont(ofSize: fontSize)
+        // menuBarFont 在 6.4 SDK 起返回非可选、6.3 仍返回可选：as 到 Optional 两种 SDK 都无警告
+        let font = (NSFont.menuBarFont(ofSize: fontSize) as NSFont?)
+            ?? NSFont.systemFont(ofSize: fontSize)
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font,
             .foregroundColor: NSColor.black,
@@ -88,12 +90,11 @@ enum MenuBarStatusRenderer {
                 result.append(NSAttributedString(string: separator, attributes: attributes))
             }
             if iconMetrics.contains(segment.metric),
-               let symbol = segment.metric.symbolName,
                let value = MenuBarIconLabel.valueOnly(text: segment.text,
                                                       metric: segment.metric,
                                                       style: labelStyle,
                                                       customLabels: customLabels),
-               let attachment = iconAttachment(symbol: symbol, fontSize: fontSize) {
+               let attachment = iconAttachment(symbol: segment.metric.symbolName, fontSize: fontSize) {
                 result.append(NSAttributedString(attachment: attachment))
                 result.append(NSAttributedString(string: MenuBarIconLabel.spacedValue(value),
                                                  attributes: attributes))
