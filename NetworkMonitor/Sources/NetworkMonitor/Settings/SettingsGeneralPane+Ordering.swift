@@ -64,7 +64,8 @@ extension SettingsGeneralPane {
             toggle.setAccessibilityLabel(tab.title)
             tabByToggle[toggle] = tab
 
-            let row = SettingsRowView(title: tab.title)
+            // 图标与面板分页条上画的是同一枚（MenuPanelTab.symbolName → 描述符）
+            let row = SettingsRowView(title: tab.title, symbolName: tab.symbolName)
             row.trailingStack.addArrangedSubview(toggle)
             ordered.addRow(id: tab.stableID,
                            row: row,

@@ -40,8 +40,8 @@ final class SettingsMenuBarLabelEditor {
         alert.alertStyle = .informational
         alert.messageText = "逐项自定义菜单栏前缀"
         alert.informativeText = "留空 = 跟随上面的「标签」档；灰色字是该项的默认写法。"
-            + "勾「图标」= 这一项改用图标（数值照常显示），单行布局下生效。"
-            + "改哪一项就只影响哪一项，重启后保留。"
+            + "图标默认全部开启（就是「菜单栏指标」每行行首那枚，单行布局下显示在菜单栏），"
+            + "取消勾选 = 这一项回到文字前缀。改哪一项就只影响哪一项，重启后保留。"
         alert.addButton(withTitle: "保存")
         alert.addButton(withTitle: "取消")
         alert.accessoryView = makeAccessory()
@@ -132,7 +132,7 @@ final class SettingsMenuBarLabelEditor {
             let toggle = NSButton(checkboxWithTitle: "图标", target: nil, action: nil)
             toggle.font = SettingsTheme.rowSubtitleFont
             toggle.state = preferences.iconMetrics.contains(iconMetric) ? .on : .off
-            toggle.toolTip = "这一项改用图标代替文字前缀，数值照常显示"
+            toggle.toolTip = "取消勾选则这一项回到文字前缀（数值照常显示）"
             toggle.setAccessibilityLabel(title + "用图标")
             iconToggles[iconMetric] = toggle
             views.append(toggle)

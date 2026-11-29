@@ -84,7 +84,8 @@ final class SettingsMenuBarDisplayStyleCard {
 
         configure(layoutControl, titles: MenuBarLayout.allCases.map(\.rawValue),
                   accessibility: "菜单栏布局", action: #selector(layoutChanged))
-        card.addRow(rows("布局", control: layoutControl))
+        layoutRow.trailingStack.addArrangedSubview(layoutControl)
+        card.addRow(layoutRow)
 
         customButton.target = self
         customButton.action = #selector(editCustomLabels)
@@ -96,6 +97,7 @@ final class SettingsMenuBarDisplayStyleCard {
 
     private let unitRow = SettingsRowView(title: "单位")
     private let labelRow = SettingsRowView(title: "标签")
+    private let layoutRow = SettingsRowView(title: "布局")
 
     private func rows(_ title: String, control: NSPopUpButton) -> SettingsRowView {
         let row = SettingsRowView(title: title)
@@ -122,6 +124,9 @@ final class SettingsMenuBarDisplayStyleCard {
         if let i = MenuBarUnitStyle.allCases.firstIndex(of: preferences.unitStyle) { unitControl.selectItem(at: i) }
         if let i = MenuBarLabelStyle.allCases.firstIndex(of: preferences.labelStyle) { labelControl.selectItem(at: i) }
         if let i = MenuBarLayout.allCases.firstIndex(of: preferences.layout) { layoutControl.selectItem(at: i) }
+        layoutRow.update(subtitle: preferences.layout == .singleLine
+                         ? "图标前缀生效：设置页行首那枚就是菜单栏上的图标"
+                         : "图标前缀只在单行布局显示，当前用文字")
         unitRow.update(subtitle: SettingsGeneralPane.menuBarUnitSubtitle(preferences.unitStyle))
         labelRow.update(subtitle: preferences.labelStyle.detailText)
         let custom = preferences.customLabels.count

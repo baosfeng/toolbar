@@ -147,8 +147,8 @@ public enum MenuBarMetric: String, CaseIterable, Sendable {
         switch self {
         case .upSpeed: return "arrow.up"
         case .downSpeed: return "arrow.down"
-        case .todayTraffic: return "calendar"
-        case .weekTraffic: return "calendar.badge.clock"
+        case .todayTraffic: return "sun.max"
+        case .weekTraffic: return "calendar"
         case .cpu: return "cpu"
         case .gpu: return "display"
         case .memory: return "memorychip"

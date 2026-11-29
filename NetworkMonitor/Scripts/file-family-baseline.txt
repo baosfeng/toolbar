@@ -29,7 +29,7 @@ Service/TransferService 1395 8
 Settings/SettingsAboutPane 343 2
 Settings/SettingsCapturePane 711 4
 Settings/SettingsClipboardPane 607 4
-Settings/SettingsGeneralPane 307 2
+Settings/SettingsGeneralPane 308 2
 Settings/SettingsNotificationPane 378 2
 Settings/SettingsProviderRowView 528 2
 Settings/SettingsProvidersPane 456 4

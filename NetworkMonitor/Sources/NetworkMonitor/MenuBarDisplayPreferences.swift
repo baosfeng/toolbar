@@ -175,20 +175,19 @@ final class MenuBarDisplayPreferences {
 
     /// 用图标代替标签前缀的指标集合（偏好键 menuBar.metricIcons，逗号分隔的稳定 id）
     ///
-    /// 缺键 = 空集 = 全部走文本，升级零外观变化。
+    /// **缺键 = 全部**：设置页每行行首都画该指标的图标，菜单栏前缀就该是同一枚；
+    /// 默认全文字会让「设置页有显示器图标、菜单栏写 GPU 30%」看起来像没生效。
+    /// 显式空串 = 全部取消（与缺键区分，编码口径见 MenuBarIconPolicy）。
     /// 未知 id 直接丢弃（删掉一个指标后旧键残留不会炸）。
     var iconMetrics: Set<MenuBarMetric> {
         get {
-            guard let raw = storage.string(forKey: Key.iconMetrics) else { return [] }
-            let ids = raw.split(separator: ",").map(String.init)
-            return Set(ids.compactMap { MenuBarMetric(rawValue: $0) })
+            MenuBarIconPolicy.decode(storage.string(forKey: Key.iconMetrics), all: MenuBarMetric.allCases)
         }
         set {
-            if newValue.isEmpty {
-                storage.removeObject(forKey: Key.iconMetrics)
+            if let encoded = MenuBarIconPolicy.encode(newValue, all: MenuBarMetric.allCases) {
+                storage.set(encoded, forKey: Key.iconMetrics)
             } else {
-                let ids = newValue.map { $0.rawValue }.sorted()
-                storage.set(ids.joined(separator: ","), forKey: Key.iconMetrics)
+                storage.removeObject(forKey: Key.iconMetrics)
             }
         }
     }
