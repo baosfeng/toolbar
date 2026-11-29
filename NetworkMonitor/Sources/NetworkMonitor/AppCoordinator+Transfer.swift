@@ -36,7 +36,7 @@ extension AppCoordinator {
         transferService = service
         // 互传面板里的「打开设置」统一落到设置窗口的传输页
         controller.onOpenSettings = { [weak self] in
-            self?.settingsWindow?.show(section: .transfer)
+            self?.showSettings(section: .transfer)
         }
         // 服务常驻：面板未打开也要能收发，启动在后台完成
         controller.start()

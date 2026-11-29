@@ -15,6 +15,34 @@ extension AppCoordinator {
     /// 装配统一设置窗口
     ///
     /// - Parameter billingMonitor: 计费状态管理器（额度页开关与凭据编辑直接用它的 API）
+    /// 打开设置窗口（惰性创建 + 关闭释放）
+    ///
+    /// 启动阶段只登记工厂（AppAssemblyStages+Features.settingsStage），窗口本身在这里才建：
+    /// 一整套设置视图树约 17MB，启动即建等于为一个「可能整天不开」的窗口长期付内存。
+    /// 关闭时由 SettingsWindow.onClose 把实例置 nil，下次打开重新建（页面本就「切走即释放」）。
+    @MainActor
+    func showSettings(section: SettingsSection?) {
+        if let window = settingsWindow {
+            window.show(section: section)
+            return
+        }
+        guard let factory = settingsWindowFactory else { return }
+        guard let window = factory() else {
+            logger.error("设置窗口工厂未就绪，无法打开设置")
+            return
+        }
+        window.onClose = { [weak self] in
+            // 延后一拍再释放：关闭回调栈上还挂着窗口的委托流程，就地析构会踩到正在关闭的窗口
+            Task { @MainActor [weak self] in
+                self?.settingsWindow = nil
+                // 一整棵设置视图树刚析构：让 malloc 把空闲页真的还给系统，footprint 才会降
+                MemoryReclaimer.releaseFreePages()
+            }
+        }
+        settingsWindow = window
+        window.show(section: section)
+    }
+
     func makeSettingsWindow(billingMonitor: BillingMonitor) -> SettingsWindow {
         let modules = SettingsModuleRegistry()
         registerSettingsModules(into: modules, billingMonitor: billingMonitor)

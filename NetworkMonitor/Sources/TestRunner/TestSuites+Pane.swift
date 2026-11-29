@@ -47,6 +47,7 @@ func runPaneSuites() {
     runAppearancePreferencesTests()
     runSettingsThemeTests()
     runSettingsRowIconMapTests()  // 设置行图标白名单：符号名逐条可解析、未登记不猜
+    runMenuBarIconStatusKeyTests()  // 自绘图像签名：同输入同签名、任一像素输入变化必换签名
     runMenuBarIconLabelTests()  // 菜单栏图标化：只替换前缀、数值保留、前缀对不上不换
     runMenuBarMetricIconTests()  // 17 项图标：每项必有、两两不同、系统可解析（设置页与菜单栏同源）
     runCLIPageTargetTests()  // nmcli page 的目标解析（错目标必须报错，不许猜一个页面输出假证据）

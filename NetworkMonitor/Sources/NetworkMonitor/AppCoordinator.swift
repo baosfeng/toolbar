@@ -63,8 +63,10 @@ public final class AppCoordinator {
     var clipboardPanel: ClipboardPanelController!
     /// 图片文字识别调度（采集回调里入队；放宽为 internal 供装配扩展写、停止时丢弃在途结果）
     var clipboardOCR: ClipboardOCRCoordinator!
-    /// 统一设置窗口（长期持有；六个功能页按需装配）
+    /// 统一设置窗口（首次打开时才建；关闭后释放，见 AppCoordinator+Settings.showSettings）
     var settingsWindow: SettingsWindow?
+    /// 设置窗口工厂 —— 启动阶段只登记闭包，不建窗口
+    var settingsWindowFactory: (() -> SettingsWindow?)?
     /// 更新检查服务（关于页与启动自动检查共用同一实例）
     var updateCheck: UpdateCheckService?
     /// 全局热键（设置页重新录制快捷键要重注册）

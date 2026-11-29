@@ -48,7 +48,7 @@ extension AppCoordinator {
                                                   kinds: [SystemPermissionKind]) -> T {
         guard let permissions = permissionChain else { return pane }
         pane.permissionSource = permissions
-        pane.onOpenPermissions = { [weak self] in self?.settingsWindow?.show(section: .permissions) }
+        pane.onOpenPermissions = { [weak self] in self?.showSettings(section: .permissions) }
         if !kinds.isEmpty {
             pane.attachPermissionEntryCard(kinds: kinds)
         }

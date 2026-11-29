@@ -56,7 +56,7 @@ final class CLIPageBridge {
             windowNumber = coordinator.menuBarManager?.panel.popover.contentViewController?.view.window?.windowNumber ?? 0
         case .settings(let sectionID):
             let section = sectionID.flatMap { SettingsSection(rawValue: $0) }
-            coordinator.settingsWindow?.show(section: section)
+            coordinator.showSettings(section: section)
             windowNumber = coordinator.settingsWindow?.window.windowNumber ?? 0
         }
         postReceipt(target: target, request: request, windowNumber: windowNumber)

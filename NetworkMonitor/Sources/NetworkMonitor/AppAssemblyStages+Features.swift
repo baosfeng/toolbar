@@ -82,18 +82,7 @@ extension AppCoordinator {
                       run: { env in env.coordinator.updateCheck = env.coordinator.makeUpdateCheckService() })
     }
 
-    /// 6d. 统一设置窗口（十一个分类页；额度页直接用上一步的 billingMonitor）
-    var settingsStage: AssembleStage {
-        AssembleStage(name: AppAssemblyPlan.settings,
-                      requires: [AppAssemblyPlan.billing, AppAssemblyPlan.updateCheck],
-                      run: { env in
-                          guard let billingMonitor = env.coordinator.billingMonitor else {
-                              throw AppAssemblyError.missingService(stage: AppAssemblyPlan.settings,
-                                                                    detail: "额度状态管理器未装配")
-                          }
-                          env.coordinator.settingsWindow = env.coordinator.makeSettingsWindow(billingMonitor: billingMonitor)
-                      })
-    }
+    // 设置窗口阶段已拆到 AppAssemblyStages+Settings.swift（主文件撞 15 KiB 门禁）
 
     /// 6e. 锁屏 / 休眠期间暂停额度后台轮询，解锁后立即刷新一次
     ///
@@ -185,7 +174,7 @@ extension AppCoordinator {
                           // 面板打开前先重读权限：页脚与设置页读同一份快照，授权后不必重启
                           manager.onOpenClipboardHistory = { [weak coordinator] in coordinator?.toggleClipboardPanel() }
                           manager.onOpenSettings = { [weak coordinator] section in
-                              coordinator?.settingsWindow?.show(section: section)
+                              coordinator?.showSettings(section: section)
                           }
                           coordinator.menuBarManager = manager
                       })

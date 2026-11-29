@@ -109,7 +109,14 @@ final class SettingsPageStack: NSStackView {
         if let sectionTitle {
             let header = SettingsGroupHeaderView(title: sectionTitle, trailingAccessory: trailingAccessory)
             let group = GroupState(header: header)
-            header.onToggle = { [weak self] in self?.toggle(group) }
+            // 弱捕获 group：onToggle 被 header 持有、header 又被 group 持有，
+            // 强捕获会形成「header → 闭包 → group → header」自持环 —— 设置窗口关闭后
+            // 这一组卡片（含全部行、排序按钮、分隔线）跟着一起常驻。
+            // 实测：修复前每开关一次设置 footprint +20MB 且不回落（400 行视图永久存活）。
+            header.onToggle = { [weak self, weak group] in
+                guard let group else { return }
+                self?.toggle(group)
+            }
             groups.append(group)
             currentGroup = group
             append(header, gapBefore: SettingsTheme.groupSpacingTop, kind: .group)

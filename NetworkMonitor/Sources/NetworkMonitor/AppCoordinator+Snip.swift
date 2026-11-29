@@ -12,7 +12,7 @@ extension AppCoordinator {
         snipController = SnipController(logger: logger)
         // 截图页的「控制」信息来自 SnipController 的热键摘要；设置入口统一走设置窗口
         snipController.onOpenSettings = { [weak self] in
-            self?.settingsWindow?.show(section: .capture)
+            self?.showSettings(section: .capture)
         }
         // 截图完成提示音：走统一事件表（截图完成一行），默认关
         snipController.onCaptureCompleted = { [weak self] in

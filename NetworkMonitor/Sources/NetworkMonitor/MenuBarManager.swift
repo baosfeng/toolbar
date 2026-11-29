@@ -23,6 +23,8 @@ final class MenuBarManager: NSObject {
     private let trafficTracker: any TrafficTrackingService
     // 放宽为 internal：采样节流要读 panel.isShown；DEBUG 取证与测量扩展要直接驱动面板
     let panel: MenuPanelController
+    /// 状态栏自绘图像缓存（见 MenuBarIconStatusCache：只有影响像素的输入变化才重建）
+    let iconStatusCache = MenuBarIconStatusCache()
     // 放宽为 internal：显示偏好扩展（+DisplayPreferences）切档后要打生效日志
     let logger: LoggingService
     /// 系统指标采样服务（nil = 未装配；采样频率跟随偏好周期）

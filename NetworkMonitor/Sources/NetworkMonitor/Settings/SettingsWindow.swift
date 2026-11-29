@@ -190,7 +190,28 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     // MARK: - NSWindowDelegate
 
+    /// 窗口关闭回调 —— 组合根据此释放实例
+    ///
+    /// 设置窗口在启动时不再常驻（实测一整套设置视图树约 17MB），关闭后必须让它析构，
+    /// 否则「打开过一次设置」就永久多背一份视图树。
+    var onClose: (() -> Void)?
+
     func windowDidBecomeKey(_ notification: Notification) {
         currentPane?.refresh()
+    }
+
+    /// 关闭通知：交给组合根释放实例
+    ///
+    /// 用 windowWillClose 而不是 windowDidClose：后者在部分关闭路径（程序内 performClose /
+    /// 系统关闭按钮）下不保证投递，实测「关掉了窗口但实例仍在」——设置页视图树继续常驻。
+    func windowWillClose(_ notification: Notification) {
+        // 关闭即拆视图树：isReleasedWhenClosed = false 时窗口壳会被 NSApp 继续持有，
+        // 只要 contentView 还挂着，整棵设置页（侧栏 + 页容器 + 卡片）就跟着一起常驻。
+        // 实测反复开合设置时 KVO 依赖 / 布局约束 / 约束引擎对象只增不减，就是这棵树没断。
+        window.contentView = nil
+        rootView = nil
+        currentPane = nil
+        items.removeAll()
+        onClose?()
     }
 }

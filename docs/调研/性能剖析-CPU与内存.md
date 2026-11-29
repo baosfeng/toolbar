@@ -214,3 +214,57 @@ for w in list where ((w[kCGWindowOwnerName as String] as? String) ?? "").contain
 - 部署包版本 **1.21.1 (18)**，而 \`AGENTS.md\` 标注源码已到 **1.23.0** —— 本次实测对象落后于当前源码。热点链所在的 \`Transfer/\`、\`MenuPanel/Pane*.swift\` 自 2026-11-12 起未改动，故代码结论对当前源码同样成立；但**修完 P0 后需重新打包部署**才能验证收益。
 - \`MenuBarManager.swift\` 的采样行号（:312 call \`update()\`）与当前源码（\`:280-324\`）不一致，属打包时该文件版本差异；本报告所有行号一律以当前源码为准。
 - 采样期间 \`codebase-memory\`、\`swift-frontend\` 等进程占用较高，会压缩 sample 的时间片；三份独立采样在「测量缓存」一项上的占比（10.4% / 13.3% / 13.29%）一致，结论不受干扰。
+
+---
+
+## 10. 内存专项（2026-11，v1.33.0）
+
+> 目标：常态 footprint ≤ 100 MB。方法：最小菜单栏 app 对照 + 分阶段（冷启动 / 开面板 / 开设置）+ `footprint` / `vmmap` / `heap` / `leaks`，全部真机实测。
+
+### 10.1 结论
+
+| 阶段 | 改前 | 改后 |
+|---|---|---|
+| 冷启动（未开任何窗口） | 109 MB | **61 MB**（60 秒后 45 MB） |
+| 打开菜单面板 | 128 MB | **66 MB** |
+| 打开设置 | 145 MB | **110 MB** |
+| 关闭设置后 | 146 MB（不回落） | **99 MB** |
+| 反复开关设置 | 每次 +20 MB | 稳定在 110 / 99 |
+
+对照基线：最小 AppKit 菜单栏 app（`NSApplication` + `NSStatusItem`，无任何业务）**11 MB**。
+改前的 109 MB 里约 98 MB 是我们自己的运行时状态，不是系统基线——「全自研」并不等于「天然轻」。
+
+### 10.2 四个根因（按收益排序）
+
+1. **设置窗口在启动装配时就创建**（`AppAssemblyStages+Features.settingsStage` → `makeSettingsWindow`）。
+   启动即建出窗口 + 侧栏 + `select(.general)` 的整页，约占 45 MB；窗口 `isReleasedWhenClosed = false` 且被协调器强持有，关闭后也不释放。
+2. **`SettingsPageStack` 自持环**：`header.onToggle = { [weak self] in self?.toggle(group) }` 强捕获 `group`，
+   而 `group` 又持有 `header` —— 设置窗口关闭后这一组卡片（含全部行、排序按钮）永久存活。
+   实测每次开关设置 `SettingsRowView` +160、footprint +20 MB 且不回落；`leaks` 只报 20 KB，
+   因为对象仍被自持环「可达」，不是无引用泄漏。
+3. **菜单栏每秒重建整张 NSImage**（`MenuBarStatusRenderer.image`）：17 个指标各建一枚 SF Symbol attachment，
+   临时对象回到 malloc 池后不被主动归还（CoreSVG / CGImage 缓存也不清），表现为「什么都不干、内存慢慢涨」。
+4. **面板启动即建 + 启动 1.2 s 预热**（`AppDelegate.schedulePrewarm` → popover show/close）。
+   本轮**保留**：它换来首次展开不卡，代价约 10 MB；要去掉需同时接受首开延迟。
+
+### 10.3 实施要点
+
+- 设置窗口：`AppCoordinator.settingsWindowFactory` 惰性创建；`windowWillClose` 断开 `contentView` / `rootView` / 侧栏与当前页引用；
+  随后 `MemoryReclaimer.releaseFreePages()`（`malloc_zone_pressure_relief`）让空闲页真的还给系统。
+- 自持环：改为 `[weak self, weak group]`，`guard let group else { return }`。
+- 图像签名：`MenuBarIconStatusKey`（`NetworkMonitorUI` 纯函数）—— 任一影响像素的输入变化才重建；
+  集合 / 字典一律排序后再拼（`Set` 遍历顺序不稳定，不排序等于缓存每帧失效）。
+- 判据回归：`MenuBarIconStatusKeyTests` 守「同输入同签名」与「任一像素输入变化必换签名」两条边界。
+
+### 10.4 复跑命令
+
+```bash
+pid=$(pgrep -f '一览.app/Contents/MacOS/一览' | head -1)
+footprint -p $pid | grep Footprint              # 常态
+nmcli page shot --out /tmp/p.png --target menu.system       # 开面板后再测一次
+nmcli page shot --out /tmp/s.png --target settings.general  # 开设置后再测一次
+
+# 自持环回归：开关设置 3 次后，行视图实例数不应随次数增长
+heap $pid | awk '$4=="SettingsRowView"{print $1}'
+```
+

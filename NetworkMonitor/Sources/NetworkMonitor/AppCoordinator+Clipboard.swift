@@ -72,7 +72,7 @@ extension AppCoordinator {
                                                   feedback: feedback,
                                                   // ⌘, 与面板内「设置」入口都走统一设置窗口的剪贴板页
                                                   onRequestSettings: { [weak self] in
-                                                      self?.settingsWindow?.show(section: .clipboard)
+                                                      self?.showSettings(section: .clipboard)
                                                   },
                                                   preferences: preferences)
         // 历史卡片右键「贴到屏幕」接到截图链路
@@ -110,7 +110,7 @@ extension AppCoordinator {
             alert.addButton(withTitle: "打开剪贴板设置")
             alert.addButton(withTitle: "稍后")
             if alert.runModal() == .alertFirstButtonReturn {
-                self.settingsWindow?.show(section: .clipboard)
+                self.showSettings(section: .clipboard)
             }
         }
     }
