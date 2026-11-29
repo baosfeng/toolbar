@@ -120,6 +120,9 @@ extension MenuPanelController {
             contentBatchNeedsForceSize = contentBatchNeedsForceSize || force
             return
         }
+        // 收起态跳过高度计算：activePane 会把已释放的当前页顺手装配回来（白占内存），
+        // 展开时 show() 必补一次强制重算。
+        guard popover.isShown else { return }
         let signature = content.contentHeightSignature
         let now = Date()
         let decision = PanelContentSizing.decide(now: now,
