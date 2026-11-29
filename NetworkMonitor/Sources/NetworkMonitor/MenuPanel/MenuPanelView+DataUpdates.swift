@@ -61,6 +61,11 @@ extension MenuPanelView {
         networkPaneIfLoaded?.updateWiFiLink(snapshot)
     }
 
+    /// VPN 链路（与 Wi-Fi 同源：同一份系统快照、同一条链路条）
+    func updateVPNLink(_ snapshot: VPNLinkSnapshot?) {
+        networkPaneIfLoaded?.updateVPNLink(snapshot)
+    }
+
     /// 系统页快照（5 秒；nil = 服务未就绪，逐卡显示「—」而不是空白）
     ///
     /// - Parameter notifySize: 面板展开时才重算 popover 高度（收起时只更新数据）

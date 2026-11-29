@@ -35,6 +35,8 @@ extension MenuPanelController {
         // 网络页的 Wi-Fi 链路条与系统页同源：同一份快照、同一 5 秒节拍，
         // 不另起采样器（否则两处 RSSI 会各读各的）
         content.updateWiFiLink(snapshot?.wifi)
+        // VPN 与 Wi-Fi 同源同节拍：都挂在系统快照上，不另起采样器
+        content.updateVPNLink(snapshot?.vpn)
         // 懒装配：系统页还没进过视图树时不必推历史与卡显隐（历史在控制器里持续累积，不丢）。
         // 切到系统页会先装配该页，再由 menuPanelViewDidSelectTab 拉一次全量补上。
         guard let systemPane = content.systemPaneIfLoaded else { return }

@@ -159,13 +159,16 @@ private func testSourceBoundaries() {
         .deletingLastPathComponent()   // Sources
     let appMetricsDirectory = sourcesRoot.appendingPathComponent("NetworkMonitor/SystemMetrics").path
     assertEqual(FileManager.default.fileExists(atPath: appMetricsDirectory), false,
-                "App target 里不再有 SystemMetrics 目录（14 个文件已整体搬走）")
+                "App target 里不再有 SystemMetrics 目录（文件已整体搬走）")
 
     let featureDirectory = sourcesRoot.appendingPathComponent("NetworkMonitorFeatureSystemMetrics")
     let featureFiles = ((try? FileManager.default.contentsOfDirectory(atPath: featureDirectory.path)) ?? [])
         .filter { $0.hasSuffix(".swift") }
         .sorted()
-    assertEqual(featureFiles.count, 14, "新 target 里是同一个 14 文件集合")
+    // 当年整体搬走 14 个文件；本轮新增屏幕状态与 VPN 两个采样器
+    assertEqual(featureFiles.count, 16, "新 target 里是同一份文件集合（14 + 屏幕 / VPN 采样器）")
+    assertEqual(featureFiles.contains("SystemDisplaySampler.swift"), true, "屏幕状态采样器在新 target")
+    assertEqual(featureFiles.contains("SystemVPNSampler.swift"), true, "VPN / utun 采样器在新 target")
     assertEqual(featureFiles.contains("SystemMonitor.swift"), true, "采样服务主文件在新 target")
     assertEqual(featureFiles.contains("SystemMonitor+SlowMetrics.swift"), true, "慢节拍扩展同族一起搬")
 

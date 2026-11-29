@@ -83,4 +83,66 @@ public enum SystemDiskSampler {
                                                  current: current,
                                                  elapsed: elapsed)
     }
+
+    // MARK: 静态健康信息
+
+    /// 磁盘型号 / NVMe SMART 能力 / NAND 状态
+    ///
+    /// 全部来自 IORegistry 属性，不产生额外 IO，实测 <0.3 ms：
+    /// - 型号与 AppleNANDStatus 在 IONVMeController 上（实测 "APPLE SSD AP1024R" / "Ready"）；
+    /// - NVMe SMART Capable 在 IOBlockStorageDevice 上（外置 USB 盘通常没有这个键）。
+    ///
+    /// 任一项读不到就留 nil；三项全空时调用方不显示这一行。
+    /// **只能表达静态事实**：本机拿不到 DesignCapacity，健康度百分比严格不可得。
+    static func smartInfo() -> (model: String?, smartCapable: Bool?, nandStatus: String?) {
+        let nvme = firstProperties(service: "IONVMeController")
+        return (model: nvme?["Model Number"] as? String,
+                smartCapable: findProperty(service: "IOBlockStorageDevice",
+                                           key: "NVMe SMART Capable") as? Bool,
+                nandStatus: nvme?["AppleNANDStatus"] as? String)
+    }
+
+    /// 取某类 IO 服务第一个节点的全部属性；没有节点或读取失败为 nil
+    private static func firstProperties(service: String) -> [String: Any]? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault,
+                                           IOServiceMatching(service),
+                                           &iterator) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+
+        let entry = IOIteratorNext(iterator)
+        guard entry != 0 else { return nil }
+        defer { IOObjectRelease(entry) }
+
+        var raw: Unmanaged<CFMutableDictionary>?
+        guard IORegistryEntryCreateCFProperties(entry, &raw, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+              let properties = raw?.takeRetainedValue() as? [String: Any] else { return nil }
+        return properties
+    }
+
+    /// 遍历某类服务的节点，返回第一个带指定键的属性值
+    ///
+    /// IOBlockStorageDevice 同时匹配内置盘与外置盘，必须逐节点找：
+    /// 取第一个节点的属性字典会因为「外置 U 盘没有 SMART 键」而误判整机不支持 SMART。
+    private static func findProperty(service: String, key: String) -> Any? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault,
+                                           IOServiceMatching(service),
+                                           &iterator) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+
+        var entry = IOIteratorNext(iterator)
+        while entry != 0 {
+            var raw: Unmanaged<CFMutableDictionary>?
+            if IORegistryEntryCreateCFProperties(entry, &raw, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+               let properties = raw?.takeRetainedValue() as? [String: Any],
+               let value = properties[key] {
+                IOObjectRelease(entry)
+                return value
+            }
+            IOObjectRelease(entry)
+            entry = IOIteratorNext(iterator)
+        }
+        return nil
+    }
 }

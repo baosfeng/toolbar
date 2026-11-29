@@ -22,6 +22,23 @@ final class SystemDiskDetailView: NSView {
     private let facts = SystemDetailFactGrid(rows: 4)
     private let note = SystemDetailNoteView()
 
+    /// 脚注基文案 —— 型号 / SMART 状态可得时拼在前面，不可得时原样显示这一句
+    private static let baseNote = "繁忙度 =（Total Time Read + Total Time Write）÷ 采样间隔；"
+        + "与字节速率同一次 IOBlockStorageDriver 调用取回。卷名本机未采集（statfs 只给容量）。"
+
+    /// 静态健康信息 + 口径（型号 / SMART 能力 / NAND 状态三项全空时只留口径）
+    ///
+    /// 写明「静态属性，非实时健康度」：本机拿不到 DesignCapacity，
+    /// 把「SMART 就绪」读成「磁盘健康」是这一项最容易产生的误读。
+    private static func healthNote(_ disk: DiskSnapshot) -> String {
+        guard let health = SystemEnvironmentFormatting.diskHealthText(model: disk.model,
+                                                                     smartCapable: disk.smartCapable,
+                                                                     nandStatus: disk.nandStatus) else {
+            return baseNote
+        }
+        return "磁盘 " + health + "（静态属性，非实时健康度；健康度百分比不可得）。" + baseNote
+    }
+
     init() {
         let wash = SystemPalette.wash(.disk)
         subtitle = MenuPanelLabel.text("",
@@ -39,8 +56,7 @@ final class SystemDiskDetailView: NSView {
         ioCard.addContent(ioPair)
         factsCard.addContent(facts)
         factsCard.addContent(note)
-        note.update("繁忙度 =（Total Time Read + Total Time Write）÷ 采样间隔；"
-            + "与字节速率同一次 IOBlockStorageDriver 调用取回。卷名本机未采集（statfs 只给容量）。")
+        note.update(Self.baseNote)
 
         let stack = NSStackView(views: [hero, subtitle, capacityCard, ioCard, factsCard])
         stack.orientation = .vertical
@@ -74,6 +90,7 @@ final class SystemDiskDetailView: NSView {
             ioPair.update(primary: [], secondary: [], primaryText: SystemPaneFormat.placeholder,
                           secondaryText: SystemPaneFormat.placeholder)
             facts.update(unavailableFacts(context.sampleInterval), keyColor: SystemPalette.diskInk)
+            note.update(Self.baseNote)
             return
         }
         let ratio = SystemMetricsFormatting.capacityRatio(used: disk.used, total: disk.total)
@@ -110,6 +127,7 @@ final class SystemDiskDetailView: NSView {
                   unit: percentUnit(disk.busyFraction), isKey: false),
             .init(label: "采样", value: sample.value, unit: sample.unit, isKey: false),
         ], keyColor: SystemPalette.diskInk)
+        note.update(Self.healthNote(disk))
     }
 
     /// 百分比数值（nil → 「—」）

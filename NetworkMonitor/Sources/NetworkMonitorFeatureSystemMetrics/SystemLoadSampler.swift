@@ -35,7 +35,9 @@ enum SystemLoadSampler {
                              load15: load15,
                              coreCount: processInfo.processorCount,
                              thermalState: thermalLevel(processInfo.thermalState),
-                             isLowPowerModeEnabled: processInfo.isLowPowerModeEnabled),
+                             isLowPowerModeEnabled: processInfo.isLowPowerModeEnabled,
+                             // systemUptime 单调递增、不受改系统时间影响，是「已运行多久」的正确口径
+                             systemUptimeSeconds: processInfo.systemUptime),
                 issues)
     }
 

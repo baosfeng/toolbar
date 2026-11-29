@@ -27,6 +27,10 @@ public struct SystemMetricsSnapshot: Sendable, Equatable {
     public let battery: BatterySnapshot?
     /// Wi-Fi 链路（无 Wi-Fi 接口 / Wi-Fi 关闭 / 未连接时为 nil，不是 0）
     public let wifi: WiFiLinkSnapshot?
+    /// 主屏状态（亮 / 灭 / 休眠 / 离线 + 分辨率刷新率）；读不到时为 nil
+    public let display: SystemDisplaySnapshot?
+    /// VPN / utun 链路（无承载流量的接口时为「未连接」快照，不是 nil）
+    public let vpn: VPNLinkSnapshot?
 
     public init(timestamp: Date = Date(),
                 cpu: CPUSnapshot? = nil,
@@ -37,7 +41,9 @@ public struct SystemMetricsSnapshot: Sendable, Equatable {
                 load: LoadSnapshot? = nil,
                 processes: ProcessResourceSnapshot? = nil,
                 battery: BatterySnapshot? = nil,
-                wifi: WiFiLinkSnapshot? = nil) {
+                wifi: WiFiLinkSnapshot? = nil,
+                display: SystemDisplaySnapshot? = nil,
+                vpn: VPNLinkSnapshot? = nil) {
         self.timestamp = timestamp
         self.cpu = cpu
         self.gpu = gpu
@@ -48,6 +54,8 @@ public struct SystemMetricsSnapshot: Sendable, Equatable {
         self.processes = processes
         self.battery = battery
         self.wifi = wifi
+        self.display = display
+        self.vpn = vpn
     }
 }
 
@@ -198,6 +206,17 @@ public struct DiskSnapshot: Sendable, Equatable {
     public let writeIOPS: Double?
     /// 繁忙度（0...1）= 读服务时间 + 写服务时间 / 采样间隔；无基线为 nil
     public let busyFraction: Double?
+    /// 磁盘型号（IONVMeController 的 Model Number）；非 NVMe 或读不到为 nil
+    public let model: String?
+    /// 是否支持 NVMe SMART（IOBlockStorageDevice 的 NVMe SMART Capable）
+    ///
+    /// 只表达「这块盘上报了 SMART 能力」，不代表健康度：本机拿不到 DesignCapacity，
+    /// 健康度百分比严格不可得，详见第二批指标调研 §2.5。
+    public let smartCapable: Bool?
+    /// NAND 状态（IONVMeController 的 AppleNANDStatus，实测为 Ready）
+    ///
+    /// 这是静态事实，不是实时健康度：只能写「NAND Ready」，不能据此推断寿命。
+    public let nandStatus: String?
 
     public init(used: UInt64,
                 total: UInt64,
@@ -205,7 +224,10 @@ public struct DiskSnapshot: Sendable, Equatable {
                 writeBytesPerSecond: Double? = nil,
                 readIOPS: Double? = nil,
                 writeIOPS: Double? = nil,
-                busyFraction: Double? = nil) {
+                busyFraction: Double? = nil,
+                model: String? = nil,
+                smartCapable: Bool? = nil,
+                nandStatus: String? = nil) {
         self.used = used
         self.total = total
         self.readBytesPerSecond = readBytesPerSecond
@@ -213,6 +235,9 @@ public struct DiskSnapshot: Sendable, Equatable {
         self.readIOPS = readIOPS
         self.writeIOPS = writeIOPS
         self.busyFraction = busyFraction
+        self.model = model
+        self.smartCapable = smartCapable
+        self.nandStatus = nandStatus
     }
 }
 

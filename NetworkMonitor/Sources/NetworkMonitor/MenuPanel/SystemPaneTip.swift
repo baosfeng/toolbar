@@ -123,7 +123,8 @@ enum SystemPaneTip {
     ///
     /// - Parameter wifi: Wi-Fi 链路快照；nil 时补一句「为什么是 —」，与链路条同一份措辞
     static func band(battery: BatterySnapshot?, thermal: ThermalSnapshot?,
-                     wifi: WiFiLinkSnapshot? = nil) -> String {
+                     wifi: WiFiLinkSnapshot? = nil,
+                     display: SystemDisplaySnapshot? = nil) -> String {
         var parts = ["SoC 温度取自从 IOHIDEventSystemClient 读到的事件字段（非 SMC 键，超过 85°C 转警示色）"]
         if let battery {
             var batteryText = "电池电量来自 IOPSGetPowerSourceDescription 的 Current Capacity"
@@ -144,6 +145,15 @@ enum SystemPaneTip {
         parts.append("GPU 独立温度与风扇转速完全不可得，不出该项")
         if let thermal, thermal.isEmpty {
             parts.append("本帧温度读数不可得")
+        }
+        if let display {
+            var text = "屏幕状态取自 CGDisplayIsActive / IsAsleep / IsOnline 三个布尔，三态同时成立才算「亮」"
+            if let detail = SystemEnvironmentFormatting.displayDetailText(display) {
+                text += "，当前主屏 \(detail)"
+            }
+            parts.append(text)
+        } else {
+            parts.append("屏幕读数不可得（无头环境或拿不到显示 ID），显示「—」")
         }
         return parts.joined(separator: "；")
     }

@@ -25,6 +25,8 @@ final class SystemStateBandView: NSView {
     private var temperature: Double?
     private var battery: BatterySnapshot?
     private var wifi: WiFiLinkSnapshot?
+    /// 主屏状态（亮 / 灭 / 休眠 / 离线）
+    private var display: SystemDisplaySnapshot?
     private var showsTemperature = true
 
     /// 功耗读数（正文第四段已移除，见类型注释的取舍）—— 与 toolTip 合并展示
@@ -71,12 +73,27 @@ final class SystemStateBandView: NSView {
     /// 重建读数：组间 8pt、组内 3pt（与 PaneCardStyle 的 band 间距同源）
     private func rebuildReadout() {
         var groups: [[DrawnReadoutPiece]] = []
+        // 屏幕段排最前：它回答「这台机器现在亮不亮」，是温度 / 电量读数的前提语境
+        groups.append(displayGroup)
         if showsTemperature { groups.append(temperatureGroup) }
         groups.append(batteryGroup)
         groups.append(wifiGroup)
         readoutRun = DrawnReadoutRun(groups: groups,
                                      innerGap: PaneCardStyle.bandInnerSpacing,
                                      groupGap: PaneCardStyle.bandGroupSpacing)
+    }
+
+    /// 「屏 + 亮 / 灭 / 休眠 / 离线」
+    ///
+    /// 只占 1 个标签 + 1 个字：状态带正文内宽只有 282pt，
+    /// 分辨率与刷新率放不下，进 toolTip（见 SystemPaneTip.band）。
+    private var displayGroup: [DrawnReadoutPiece] {
+        let text = SystemEnvironmentFormatting.displayStateText(display)
+        let lit = display?.isLit == true
+        return [
+            caption("屏"),
+            value(text, color: lit ? SystemPalette.batteryInk : SystemPalette.meta),
+        ]
     }
 
     /// 「SoC 温度」（>85°C 转警示色）
@@ -220,6 +237,13 @@ final class SystemStateBandView: NSView {
         }
         super.toolTip = mergedToolTip()
         setAccessibilityValue("估功耗 " + powerText)
+    }
+
+    /// 屏幕段 — 亮 / 灭 / 休眠 / 离线；nil 显示「—」
+    func updateDisplay(_ snapshot: SystemDisplaySnapshot?) {
+        display = snapshot
+        rebuildReadout()
+        needsDisplay = true
     }
 
     /// Wi-Fi 段 — 只放 RSSI 与档位色点

@@ -191,6 +191,11 @@ final class NetworkPaneView: MenuPanelPaneView {
         wifiLinkBar.update(snapshot)
     }
 
+    /// 更新 VPN 段（与 Wi-Fi 同一条、同一份系统快照，不另起采样器）
+    func updateVPNLink(_ snapshot: VPNLinkSnapshot?) {
+        wifiLinkBar.updateVPN(snapshot)
+    }
+
     /// 更新活跃进程 Top5（5 秒一次）
     func updateProcesses(_ processes: [ProcessNetUsage]) {
         let top = MenuPanelMetrics.topProcesses(processes, limit: 5)

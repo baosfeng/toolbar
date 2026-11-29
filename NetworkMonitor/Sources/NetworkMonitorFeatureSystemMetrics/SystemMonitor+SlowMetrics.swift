@@ -28,6 +28,10 @@ struct SlowMetricResult: Sendable {
     let battery: BatterySnapshot?
     /// Wi-Fi 链路；无接口 / 关闭 / 未连接为 nil（降级不是失败）
     let wifi: WiFiLinkSnapshot?
+    /// 主屏状态；无头环境 / 拿不到显示 ID 为 nil（降级不是失败）
+    let display: SystemDisplaySnapshot?
+    /// VPN / utun 链路；扫描失败为 nil，没有命中接口是「未连接」空快照
+    let vpn: VPNLinkSnapshot?
     /// GPU 功耗（瓦）；首帧或 IOReport 不可用为 nil
     let gpuPowerWatts: Double?
     let nextBaselines: SlowMetricBaselines
@@ -107,10 +111,21 @@ extension SystemMonitor {
         let wifi = SystemWiFiLinkSampler.snapshot()
         issues.append(contentsOf: wifi.issues)
 
+        // 屏幕状态：无头 / 远程会话拿不到显示 ID 是降级，不是失败
+        let display = SystemDisplaySampler.snapshot()
+
+        // VPN：getifaddrs 失败才是失败；「没有 utun」是正常的未连接态（空快照）
+        let vpn = SystemVPNSampler.snapshot()
+        if vpn == nil {
+            issues.append("VPN 接口扫描失败（getifaddrs）")
+        }
+
         return SlowMetricResult(load: load.value,
                                 processes: processes,
                                 battery: battery,
                                 wifi: wifi.value,
+                                display: display,
+                                vpn: vpn,
                                 gpuPowerWatts: gpuPower,
                                 nextBaselines: nextBaselines,
                                 failures: failures,

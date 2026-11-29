@@ -117,7 +117,7 @@ extension SystemPaneView {
         // Wi-Fi 段同样要重算 toolTip：三段说明共用一段文案，谁刷新都要带上最新的另外两段
         stateBand.updateBattery(snapshot)
         stateBand.toolTip = SystemPaneTip.band(battery: snapshot, thermal: lastThermalSnapshot,
-                                               wifi: lastWiFiSnapshot)
+                                               wifi: lastWiFiSnapshot, display: lastDisplaySnapshot)
     }
 
     /// 刷新磁盘卡说明里的「近 60 秒繁忙度峰值」— 由历史注入链路调用
@@ -133,7 +133,21 @@ extension SystemPaneView {
         stateBand.updateWiFi(snapshot)
         stateBand.toolTip = SystemPaneTip.band(battery: lastBatterySnapshot,
                                                thermal: lastThermalSnapshot,
-                                               wifi: snapshot)
+                                               wifi: snapshot,
+                                               display: lastDisplaySnapshot)
+    }
+
+    /// 屏幕状态：底部状态带「屏」段 + toolTip 里的分辨率 / 刷新率
+    ///
+    /// 调用顺序在 update(snapshot:) 末尾：它是最后一次重写 band toolTip 的入口，
+    /// 这样本帧的屏幕状态会连同前三段口径一起出现，不会残留上一帧的旧值。
+    func updateDisplay(_ snapshot: SystemDisplaySnapshot?) {
+        lastDisplaySnapshot = snapshot
+        stateBand.updateDisplay(snapshot)
+        stateBand.toolTip = SystemPaneTip.band(battery: lastBatterySnapshot,
+                                               thermal: lastThermalSnapshot,
+                                               wifi: lastWiFiSnapshot,
+                                               display: snapshot)
     }
 
     /// 温度与 GPU 功耗：底部状态带（温度卡在 v4 已下线）
@@ -145,6 +159,6 @@ extension SystemPaneView {
         stateBand.updateTemperature(snapshot?.cpuTemperatureCelsius)
         stateBand.updatePower(snapshot?.powerWatts)
         stateBand.toolTip = SystemPaneTip.band(battery: lastBatterySnapshot, thermal: snapshot,
-                                               wifi: lastWiFiSnapshot)
+                                               wifi: lastWiFiSnapshot, display: lastDisplaySnapshot)
     }
 }

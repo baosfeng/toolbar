@@ -131,6 +131,7 @@ extension PaneModuleRegistry {
                                       downHistory: controller.downHistory,
                                       upHistory: controller.upHistory)
                                   controller.content.updateWiFiLink(controller.systemMonitor?.snapshot?.wifi)
+                                  controller.content.updateVPNLink(controller.systemMonitor?.snapshot?.vpn)
                               })
         case "transfer":
             return PaneModule(descriptor: descriptor,

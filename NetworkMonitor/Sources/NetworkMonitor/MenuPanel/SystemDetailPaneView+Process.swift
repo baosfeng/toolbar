@@ -120,7 +120,10 @@ final class SystemProcessDetailView: NSView {
         // 不可得时写明原因，不写「本帧扫描 0 个进程」——那会被读成「真的没有进程」
         let scanText = snapshot.map { "本帧扫描 \($0.scannedCount) 个进程" }
             ?? "进程读数不可得（首帧差分需要两个采样点，或 proc_pidinfo 全部返回 -1）"
+        let uptime = SystemEnvironmentFormatting.uptimeText(context.snapshot?.load?.systemUptimeSeconds)
+        let uptimeText = uptime == SystemEnvironmentFormatting.placeholder ? "" : " · 已运行 " + uptime
         note.update(sampleText + " · 进程榜取 proc_pidinfo 全量遍历（\(scanText)）"
+            + uptimeText
             + " · CPU% 为采样间隔差分，单进程可 >100%（多线程合法）")
     }
 }

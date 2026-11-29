@@ -67,7 +67,9 @@ let package = Package(
                 // 免 root 采样：IOAccelerator / IOBlockStorageDriver 统计 / IOReport 功耗 / IOHID 温度
                 .linkedFramework("IOKit"),
                 // Wi-Fi 链路（RSSI / 信道 / 速率）
-                .linkedFramework("CoreWLAN")
+                .linkedFramework("CoreWLAN"),
+                // 屏幕状态（CGDisplayIsActive / 显示模式），不含 AppKit
+                .linkedFramework("CoreGraphics")
             ]
         ),
         // 剪贴板服务层（采集 / 粘贴 / 粘贴栈 / 图片落盘与回收 / 缩略图解码 / OCR 调度）：只依赖 Core。

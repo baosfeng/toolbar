@@ -42,19 +42,25 @@ public struct LoadSnapshot: Sendable, Equatable {
     public let thermalState: ThermalStateLevel
     /// 低电量模式是否开启（开启时系统会主动降频）
     public let isLowPowerModeEnabled: Bool
+    /// 开机时长（秒，ProcessInfo.systemUptime）；读不到为 nil
+    ///
+    /// 与负载同源采集：两者都是「机器当前状态」的低成本静态读数，放同一帧不额外开销。
+    public let systemUptimeSeconds: Double?
 
     public init(load1: Double,
                 load5: Double,
                 load15: Double,
                 coreCount: Int,
                 thermalState: ThermalStateLevel = .unknown,
-                isLowPowerModeEnabled: Bool = false) {
+                isLowPowerModeEnabled: Bool = false,
+                systemUptimeSeconds: Double? = nil) {
         self.load1 = load1
         self.load5 = load5
         self.load15 = load15
         self.coreCount = coreCount
         self.thermalState = thermalState
         self.isLowPowerModeEnabled = isLowPowerModeEnabled
+        self.systemUptimeSeconds = systemUptimeSeconds
     }
 }
 

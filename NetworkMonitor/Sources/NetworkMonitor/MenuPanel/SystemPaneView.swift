@@ -188,6 +188,7 @@ final class SystemPaneView: MenuPanelPaneView {
         updateThermal(snapshot?.thermal)
         updateBattery(snapshot?.battery)
         updateWiFiLink(snapshot?.wifi)
+        updateDisplay(snapshot?.display)
         syncDetailIfNeeded()
     }
 
@@ -217,6 +218,8 @@ final class SystemPaneView: MenuPanelPaneView {
     var lastBatterySnapshot: BatterySnapshot?
     /// 最近一次 Wi-Fi 链路快照（状态带 toolTip 要把三段口径合并成一段说明）
     var lastWiFiSnapshot: WiFiLinkSnapshot?
+    /// 最近一次主屏状态（状态带「屏」段 + toolTip 里的分辨率 / 刷新率）
+    var lastDisplaySnapshot: SystemDisplaySnapshot?
     /// 采样周期（秒）— 详情页「采样」行与 CPU 副标题共用，跟随设置页偏好（不硬编码 1 秒）
     var sampleIntervalSeconds: Double?
 

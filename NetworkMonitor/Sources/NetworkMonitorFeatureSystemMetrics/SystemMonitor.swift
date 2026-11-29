@@ -39,6 +39,11 @@ public final class SystemMonitor: @preconcurrency SystemMonitoringService {
     private let powerReader = SystemGPUPowerReader()
     /// P/E 核数（启动时读一次，运行期不会变）
     private let coreCounts: (performance: Int, efficiency: Int)
+    /// 磁盘静态健康信息（型号 / SMART 能力 / NAND 状态）
+    ///
+    /// 属性在机器生命周期内不变（换盘会重启），构造时读一次；每帧重读是白白多一次
+    /// IORegistry 遍历，1 秒节拍下毫无收益。
+    private let diskSmartInfo: (model: String?, smartCapable: Bool?, nandStatus: String?)
 
     // MARK: - 差分基线（主线程持有，值类型跨队列传递）
 
@@ -68,6 +73,7 @@ public final class SystemMonitor: @preconcurrency SystemMonitoringService {
         self.interval = max(interval, SystemMonitorPreferences.minimumSampleInterval)
         self.logger = logger
         self.coreCounts = SystemCPUSampler.coreCounts()
+        self.diskSmartInfo = SystemDiskSampler.smartInfo()
     }
 
     // MARK: - 生命周期
@@ -103,6 +109,7 @@ public final class SystemMonitor: @preconcurrency SystemMonitoringService {
         let previousCPUBaseline = cpuBaseline
         let previousDiskBaseline = diskBaseline
         let counts = coreCounts
+        let diskSmart = diskSmartInfo
         let isGPUBaselineReady = hasGPUBaseline
         let reader = thermalReader
         let powerReader = self.powerReader
@@ -116,6 +123,8 @@ public final class SystemMonitor: @preconcurrency SystemMonitoringService {
         let carriedProcesses = snapshot?.processes
         let carriedBattery = snapshot?.battery
         let carriedWiFi = snapshot?.wifi
+        let carriedDisplay = snapshot?.display
+        let carriedVPN = snapshot?.vpn
         let carriedPower = snapshot?.thermal?.powerWatts
 
         queue.async { [weak self] in
@@ -162,7 +171,10 @@ public final class SystemMonitor: @preconcurrency SystemMonitoringService {
                                     writeBytesPerSecond: throughput?.writeBytesPerSecond,
                                     readIOPS: throughput?.readIOPS,
                                     writeIOPS: throughput?.writeIOPS,
-                                    busyFraction: throughput?.busyFraction)
+                                    busyFraction: throughput?.busyFraction,
+                                    model: diskSmart.model,
+                                    smartCapable: diskSmart.smartCapable,
+                                    nandStatus: diskSmart.nandStatus)
             } else {
                 disk = nil
                 failures.append("磁盘容量读取失败")
@@ -199,7 +211,11 @@ public final class SystemMonitor: @preconcurrency SystemMonitoringService {
                                                      battery: slowResult?.battery ?? carriedBattery,
                                                      // Wi-Fi 用 map 而不是 ??：慢采到点时必须用本帧结果，
                                                      // 断网 / Wi-Fi 关闭要让链路指标真的消失，不能沿用旧值
-                                                     wifi: slowResult.map { $0.wifi } ?? carriedWiFi)
+                                                     wifi: slowResult.map { $0.wifi } ?? carriedWiFi,
+                                                     // 屏幕 / VPN 与 Wi-Fi 同一口径：慢采到点必须用本帧结果
+                                                     // （显示器休眠要立刻可见，不能沿用旧值）
+                                                     display: slowResult.map { $0.display } ?? carriedDisplay,
+                                                     vpn: slowResult.map { $0.vpn } ?? carriedVPN)
             let nextCPUBaseline = currentTicks.map { CPUTickBaseline(ticks: $0) }
             let nextDiskBaseline = currentTransfers
             let nextSlowBaselines = slowResult?.nextBaselines ?? slowBaselines

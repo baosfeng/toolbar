@@ -32,8 +32,27 @@ final class WiFiLinkBarView: NSView {
                                                color: MenuPanelStyle.tertiaryText)
     private let qualityDot = WiFiSignalDotView()
 
+    // MARK: VPN 段
+
+    /// VPN 段与 Wi-Fi 同条：两者回答的是同一件事「这台机器现在怎么连网」
+    ///
+    /// 常驻 utun0…3 只有 link-local 地址（系统服务），因此绝大多数时候这里显示「未连接」——
+    /// 这不是空态：链路条必须能看见「确实没连 VPN」，留白会被读成「没采到」。
+    private let vpnCaption = MenuPanelLabel.text("VPN", font: SystemPaneStyle.microFont,
+                                                 color: MenuPanelStyle.tertiaryText)
+    private let vpnValue = MenuPanelLabel.text(SystemEnvironmentFormatting.placeholder,
+                                               font: WiFiLinkStyle.valueFont,
+                                               color: MenuPanelStyle.tertiaryText)
+
     /// 最近一次渲染的内容签名 — 5 秒节拍下数据多数帧不变，跳过无意义的重设
     private var signature = ""
+    /// VPN 段独立签名：Wi-Fi 与 VPN 变化节奏不同，共用一份会让一方不刷新
+    private var vpnSignature = ""
+    /// 两段 toolTip 与读屏文案分开存：谁后写都不会把对方覆盖掉
+    private var wifiTip: String?
+    private var vpnTip: String?
+    private var wifiAccessibilityText = "Wi-Fi 链路"
+    private var vpnAccessibilityText = "VPN 状态"
 
     init() {
         super.init(frame: .zero)
@@ -43,8 +62,9 @@ final class WiFiLinkBarView: NSView {
         let rssiGroup = Self.group([titleLabel, rssiValue, rssiUnit])
         let channelGroup = Self.group([channelValue])
         let rateGroup = Self.group([rateValue, rateUnit])
+        let vpnGroup = Self.group([vpnCaption, vpnValue])
 
-        let stack = NSStackView(views: [rssiGroup, channelGroup, rateGroup,
+        let stack = NSStackView(views: [rssiGroup, channelGroup, rateGroup, vpnGroup,
                                         MenuPanelLabel.spacer(), qualityDot])
         stack.orientation = .horizontal
         stack.alignment = .centerY
@@ -56,11 +76,11 @@ final class WiFiLinkBarView: NSView {
         PaneBandChrome.constrain(stack, in: self)
         // 数值列必须收敛到自身固有宽度：这是「先算宽度再排版」的落地方式，
         // 不靠 lineBreakMode 截断糊过去（截断后「103 Mbps」会变成「103 M…」）
-        for label in [rssiValue, channelValue, rateValue] {
+        for label in [rssiValue, channelValue, rateValue, vpnValue] {
             label.setContentHuggingPriority(.required, for: .horizontal)
             label.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
-        for label in [titleLabel, rssiUnit, rateUnit] {
+        for label in [titleLabel, rssiUnit, rateUnit, vpnCaption] {
             label.setContentHuggingPriority(.required, for: .horizontal)
         }
         setAccessibilityRole(.group)
@@ -102,9 +122,49 @@ final class WiFiLinkBarView: NSView {
         }
         qualityDot.quality = available ? quality : .unknown
 
-        let tip = WiFiLinkFormatting.toolTip(snapshot)
-        toolTip = tip
-        setAccessibilityLabel(WiFiLinkFormatting.accessibilityLabel(snapshot))
+        wifiTip = WiFiLinkFormatting.toolTip(snapshot)
+        wifiAccessibilityText = WiFiLinkFormatting.accessibilityLabel(snapshot)
+        refreshToolTip()
+        refreshAccessibility()
+    }
+
+    /// 刷新 VPN 段 — 与 Wi-Fi 同一份系统快照、同一 5 秒慢节拍
+    func updateVPN(_ snapshot: VPNLinkSnapshot?) {
+        let text = SystemEnvironmentFormatting.vpnStateText(snapshot)
+        let connected = snapshot?.isConnected == true
+        let newSignature = text + "|" + (connected ? "1" : "0")
+        guard newSignature != vpnSignature else { return }
+        vpnSignature = newSignature
+
+        vpnValue.stringValue = text
+        vpnValue.textColor = connected ? MenuPanelStyle.secondaryText : MenuPanelStyle.tertiaryText
+        vpnTip = Self.vpnTip(snapshot)
+        vpnAccessibilityText = "VPN " + text
+        refreshToolTip()
+        refreshAccessibility()
+    }
+
+    /// 合并两段 toolTip：任一段缺失只出另一段，不出现空串分隔符
+    private func refreshToolTip() {
+        let parts = [wifiTip, vpnTip].compactMap { $0 }.filter { !$0.isEmpty }
+        toolTip = parts.isEmpty ? nil : parts.joined(separator: "；")
+    }
+
+    /// 合并两段读屏文案：导航到链路条能一次听到 Wi-Fi 与 VPN
+    private func refreshAccessibility() {
+        setAccessibilityLabel(wifiAccessibilityText + "，" + vpnAccessibilityText)
+    }
+
+    /// VPN 段的 toolTip — 把「为什么常驻 utun 不算 VPN」写清楚
+    private static func vpnTip(_ snapshot: VPNLinkSnapshot?) -> String {
+        guard let snapshot else {
+            return "VPN 接口扫描失败（getifaddrs 不可用），读数不可得"
+        }
+        if snapshot.isConnected {
+            return "VPN 已连接：" + snapshot.activeInterfaces.joined(separator: "、")
+                + "（utun 接口带可路由地址才算承载 VPN 流量）"
+        }
+        return "VPN 未连接：系统常驻 utun 接口只有 link-local 地址，不计为 VPN 流量"
     }
 
     /// 「标签 + 数值」横向小组
