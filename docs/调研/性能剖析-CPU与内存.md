@@ -268,3 +268,86 @@ nmcli page shot --out /tmp/s.png --target settings.general  # 开设置后再测
 heap $pid | awk '$4=="SettingsRowView"{print $1}'
 ```
 
+
+### 10.5 二次专项：长时间运行与「用过之后不回落」（2026-11-29）
+
+**症状**：1.33.0 部署版运行 1 小时 38 分后 footprint **139 MB**（heap 记 Physical footprint peak 373 MB），
+而 10.1 的「改后常态 45–64 MB」只在刚启动时成立。活动监视器看到的 RSS 约 300 MB 是含共享库映射的
+虚拟口径，判断真实占用要看 footprint。
+
+**分阶段复测（修复前，同一台机器）**
+
+| 阶段 | footprint |
+|---|---|
+| 冷启（25 s） | 53 MB |
+| 打开菜单面板（网络页） | 75 MB |
+| 依次切过五个面板页 | 118–121 MB |
+| 关闭面板 | 118 MB（不回落） |
+| 打开设置（通用页） | 111–120 MB |
+| 关闭设置 | 100–121 MB（不回落） |
+| 空闲运行 1 h 38 m | 139 MB |
+
+**三个根因**
+
+1. **菜单栏每秒重绘时重复解析 SF Symbol**。`NSImage(systemSymbolName:)` 每次调用都重新解析一遍 SVG，
+   实测每枚 symbol 约产生 60 个 CoreSVG 对象（`SVGAttribute` / `SVGPathCommand`）且常驻不释放。
+   10.3 的图像签名缓存对「数值不变的帧」有效，但菜单栏显示的是网速，**每秒都在变**，签名必然每帧失效。
+   证据：新进程冷启 15 秒时 `SVGAttribute = 2679`（15 s × 3 枚 × 60 ≈ 2700），运行 1.5 小时为 8163，线性增长。
+2. **面板切过一遍后五个页全常驻**。懒装配（10.2 之外的另一处改动）只省掉「从未切到过的页」，
+   `applyTab()` 只改 `isHidden`、从不释放；用户看过一遍，五页就都进视图树（约 +43 MB），
+   收起面板也不还。
+3. **大视图树析构后 malloc 池不归还**。与 10.2 同因，但 10.2 只在关设置时做了压力释放；
+   面板收起、以及面板页释放这两处都没有。
+
+**修复**
+
+| 改动 | 位置 | 效果 |
+|---|---|---|
+| 新增 `SymbolImageCache`：同一 (symbol, 字号, 字重) 只解析一次 | `NetworkMonitorUI/SymbolImageCache.swift` | 菜单栏每秒重绘不再产生 CoreSVG 对象；设置页重复打开不再重新解析行首图标 |
+| 菜单栏图标改走缓存 | `MenuBarStatusRenderer.iconAttachment` | 同上 |
+| 设置页行首 / 分组折角 / 页头徽章改走缓存 | `SettingsRowView` / `SettingsGroupHeaderView` / `SettingsPageChrome` | 设置页打开一次 +4302 个 SVG 对象的情况不再复现 |
+| 面板只保留「当前页 + 网络页」，其余页切走即释放 | `MenuPanelView+Panes.applyTab` / `releasePanes(except:)` | 切过五页后不再累积 43 MB |
+| 收起面板后释放到只剩网络页 | `MenuPanelController+Open.popoverDidClose` | 系统页（单页约 28 MB）不常驻 |
+| 释放后调 `MemoryReclaimer.releaseFreePages()` | 同上 | malloc 空闲页真正归还 |
+| `PaneAssemblyLedger.release`：释放后重新装配走「首次」路径 | `NetworkMonitorUI/PaneAssemblyLedger.swift` | 重建的页能重挂动作回调、重补首屏数据 |
+| 图标路径不再重复拼文本片段 | `MenuBarManager.update()` | 每秒少算一份 `makeStatusParts` |
+
+**改前 → 改后（同一台机器，同样步骤）**
+
+| 阶段 | 改前 | 改后 |
+|---|---|---|
+| 冷启 | 53 MB | **44 MB** |
+| 打开面板（网络页） | 75 MB | **63 MB** |
+| 依次切过五页 | 118–121 MB | **60–84 MB**（只留当前页 + 网络页） |
+| 关闭面板 | 118 MB | **87 MB** |
+| 打开设置 | 120 MB | 122 MB（设置页本就重，未变） |
+| 关闭设置 | 100–121 MB，反复开合每次 +20 MB | **87 MB，反复开合稳定** |
+| 空闲静置 10 分钟 | 持续向上（139 MB / 1.5 h） | **84–102 MB 之间波动、无向上趋势**；`SVGAttribute` 恒为 8475（改前 1.5 h 从 2679 涨到 8163） |
+
+**边界（如实说）**
+
+- **关闭面板后 footprint 不跟着降的原因查清了**：视图对象确实释放了（`NSLayoutConstraint` 3742 → 1350、
+  `NSStackView` 166 → 51），但它们的 backing store 与 CoreSVG / CoreText 字形缓存在进程外（CoreGraphics），
+  `malloc_zone_pressure_relief` 只管 malloc 区，这部分只能等系统内存压力回收。
+- 设置窗口「打开」时的 122 MB 没动：设置页本身的视图树量级就在这里，本轮只保证**关掉之后回落**。
+- 菜单栏每秒仍会新建一张位图（宽度 × 18 pt × 2x），单帧几 KB；本轮没做位图复用，留作下一刀。
+
+**复跑命令**
+
+```bash
+pidof() { ps ax -o pid=,comm= | awk '$2 ~ /\/一览$/ {print $1}' | head -1; }
+fp() { footprint -p $(pidof) 2>/dev/null | grep -o 'Footprint: [0-9]* MB' | head -1; }
+
+echo "cold: $(fp)"
+nmcli page open menu.network; sleep 3; echo "panel-network: $(fp)"
+for t in menu.transfer menu.credits menu.token menu.system; do
+  nmcli page open $t; sleep 2; echo "panel-$t: $(fp)"
+done
+nmcli key esc; sleep 4; echo "panel-closed: $(fp)"
+nmcli page open settings.general; sleep 5; echo "settings-open: $(fp)"
+osascript -e 'tell application "System Events" to tell process "一览" to click button 1 of window "设置"'
+sleep 5; echo "settings-closed: $(fp)"
+
+# 每秒重绘回归：静置 60 秒后 SVGAttribute 不应再随时间增长
+heap $(pidof) | awk '$4=="SVGAttribute" && $5=="C++"{print $1}'
+```

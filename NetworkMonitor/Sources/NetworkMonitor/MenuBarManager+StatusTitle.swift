@@ -67,6 +67,21 @@ extension MenuBarManager {
                              customLabels: displayPreferences.customLabels)
     }
 
+    /// 菜单栏告警前缀 —— CPU / 内存越过用户阈值时给一个 ⚠️
+    ///
+    /// 从 MenuBarManager.update() 拆出（主文件贴单文件字节上限）。
+    /// 只在启用对应指标且告警开关打开时判断，与面板里的阈值口径同源（同一份偏好）。
+    func statusAlertPrefix(enabled: Set<MenuBarMetric>) -> String {
+        guard displayPreferences.alertsEnabled else { return "" }
+        let cpu = systemMonitor?.snapshot?.cpu?.totalUsage ?? 0
+        let memPct = systemMonitor?.snapshot?.memory.map { m in
+            m.total > 0 ? Double(m.used) / Double(m.total) : 0
+        } ?? 0
+        let cpuAlert = enabled.contains(.cpu) && cpu >= displayPreferences.cpuAlertThreshold
+        let memAlert = enabled.contains(.memory) && memPct >= displayPreferences.memoryAlertThreshold
+        return (cpuAlert || memAlert) ? "⚠️ " : ""
+    }
+
     func makeStatusParts(enabled: Set<MenuBarMetric>,
                          order: [MenuBarMetric]? = nil,
                          snapshot: SystemMetricsSnapshot?,

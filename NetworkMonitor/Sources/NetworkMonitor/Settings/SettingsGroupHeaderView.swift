@@ -33,7 +33,7 @@ final class SettingsGroupHeaderView: NSView {
         (contentRow as? NSStackView)?.spacing = 6
         contentRow.translatesAutoresizingMaskIntoConstraints = false
 
-        chevron.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        chevron.image = SymbolImageCache.symbol("chevron.down")
         chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
         chevron.contentTintColor = SettingsTheme.ghost
         chevron.translatesAutoresizingMaskIntoConstraints = false
@@ -75,8 +75,7 @@ final class SettingsGroupHeaderView: NSView {
     func setCollapsed(_ collapsed: Bool) {
         guard collapsed != isCollapsed else { return }
         isCollapsed = collapsed
-        chevron.image = NSImage(systemSymbolName: collapsed ? "chevron.right" : "chevron.down",
-                                accessibilityDescription: nil)
+        chevron.image = SymbolImageCache.symbol(collapsed ? "chevron.right" : "chevron.down")
         chevron.contentTintColor = collapsed ? SettingsTheme.textSecondary : SettingsTheme.ghost
     }
 

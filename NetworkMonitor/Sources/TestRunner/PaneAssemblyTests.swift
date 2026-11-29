@@ -54,6 +54,14 @@ func runPaneAssemblyTests() {
         assertEqual(fresh.requestAssembly(3), true, "首次请求返回 true（调用方需新建）")
         assertEqual(fresh.requestAssembly(3), false, "再次请求返回 false（调用方复用旧实例）")
 
+        // 6. 释放后再装配：必须重新走「首次」路径，否则重建的页拿不到动作回调与首屏数据
+        var recycle = PaneAssemblyLedger<String>()
+        assertEqual(recycle.requestAssembly("token"), true, "首次装配返回 true")
+        recycle.release("token")
+        assertEqual(recycle.isAssembled("token"), false, "释放后不再算已装配")
+        assertEqual(recycle.requestAssembly("token"), true, "释放后再装配仍返回 true（重建走首次路径）")
+        assertEqual(recycle.assemblyCount(for: "token"), 2, "重建次数可观测（内存策略据此判断是否重建）")
+
         print("✅ PaneAssemblyLedger 分页懒装配记账 works")
     }
 }

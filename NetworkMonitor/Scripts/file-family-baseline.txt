@@ -7,8 +7,8 @@ DrawnUI/DrawnRowList 489 2
 Harness/HarnessMultiSourceScanner 338 2
 Harness/HarnessUsageService 377 2
 MenuPanel/BillingDetailPaneView 319 2
-MenuPanel/MenuPanelController 910 7
-MenuPanel/MenuPanelView 770 6
+MenuPanel/MenuPanelController 916 7
+MenuPanel/MenuPanelView 795 6
 MenuPanel/NetworkPaneView 653 3
 MenuPanel/SystemDetailPaneView 852 6
 MenuPanel/SystemPaneView 639 4
@@ -17,7 +17,7 @@ MenuPanel/TokenPaneView 904 5
 MenuPanel/TokenScreenContent 415 3
 NetworkMonitor/AppAssemblyStages 359 3
 NetworkMonitor/AppCoordinator 826 10
-NetworkMonitor/MenuBarManager 500 5
+NetworkMonitor/MenuBarManager 509 5
 NetworkMonitorCore/DatabaseManager 766 6
 NetworkMonitorFeatureBilling/BillingMonitor 596 5
 NetworkMonitorFeatureClipboard/PasteboardWatcher 466 3

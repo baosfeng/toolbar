@@ -1,4 +1,5 @@
 import AppKit
+import NetworkMonitorDesign
 
 // MARK: - 页头图标 / 分组标记（设置页的视觉锚点）
 
@@ -12,7 +13,7 @@ final class SettingsPageIconView: NSView {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         let imageView = NSImageView()
-        imageView.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
+        imageView.image = SymbolImageCache.symbol(symbolName)
         imageView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
         imageView.contentTintColor = SettingsTheme.accent
         imageView.translatesAutoresizingMaskIntoConstraints = false

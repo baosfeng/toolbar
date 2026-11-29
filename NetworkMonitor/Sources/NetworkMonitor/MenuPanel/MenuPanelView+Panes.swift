@@ -118,14 +118,39 @@ extension MenuPanelView {
 
     // MARK: - 当前页
 
-    /// 应用当前分页：先装配当前页，再只对已装配页设显隐（未装配页根本不进视图树）
+    /// 应用当前分页：先装配当前页，再释放其余已装配页（内存优先）
+    ///
+    /// 为什么释放而不是只隐藏：实测切过一遍后五页全常驻（+43 MB），而同一时刻用户只看得到一页；
+    /// 收起面板期间更没有一页需要留着。下次切回按首次装配路径重建（与首次切页同成本，
+    /// 实测约 100 ms），装配回调会重新挂、首屏数据会重新补。
     // 放宽为 internal：分页偏好事件驱动切页后要重应用，见 MenuPanelView+TabPreferences.swift
     func applyTab() {
         // 本次切页是否首次装配：先清零，本方法内装配成功才置 true（控制器据此补首屏数据）
         didAssembleCurrentPane = false
         ensurePaneLoaded(currentTab)
+        // 保留当前页与默认首屏（网络页）：前者正在看，后者是下次打开的第一屏；
+        // 其余页一律释放 —— 系统页单独就占 28 MB，用户此刻看不到它。
+        releasePanes(except: [currentTab, .network])
         for (tab, pane) in assembledPanes { pane.isHidden = tab != currentTab }
         tabBar.selected = currentTab
+    }
+
+    /// 释放除指定分页外的所有已装配页
+    ///
+    /// 先收集再释放：释放会改 assembledPanes，边遍历边改会崩。
+    func releasePanes(except kept: Set<MenuPanelTab>) {
+        let stale = assembledPanes.filter { !kept.contains($0.key) }
+        for (tab, pane) in stale { releasePane(pane, tab: tab) }
+    }
+
+    /// 释放一个非当前分页的视图树
+    ///
+    /// removeFromSuperview 会连带解掉该页与 paneStack 之间的宽度约束；
+    /// 记账里同步释放，下次装配走「首次」路径（重新挂动作回调 + 补首屏数据）。
+    private func releasePane(_ pane: MenuPanelPaneView, tab: MenuPanelTab) {
+        pane.removeFromSuperview()
+        assembledPanes[tab] = nil
+        paneAssembly.release(tab)
     }
 
     /// 当前可见分页（键盘遍历、高度计算都用它；调用时一定已装配）

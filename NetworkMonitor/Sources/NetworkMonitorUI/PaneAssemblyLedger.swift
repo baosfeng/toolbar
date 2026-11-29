@@ -33,4 +33,12 @@ public struct PaneAssemblyLedger<Key: Hashable> {
         assemblyCounts[key, default: 0] += 1
         return true
     }
+
+    /// 释放某分页 —— 从「已装配」里移除（装配次数保留，供内存策略观测重建了几次）
+    ///
+    /// 面板收起 / 切走后释放非当前页：内存优先，下次切回按首次装配路径重建，
+    /// 装配回调与首屏数据都会重新走一遍。释放后再 requestAssembly 必须返回 true。
+    public mutating func release(_ key: Key) {
+        assembledKeys.remove(key)
+    }
 }

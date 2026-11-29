@@ -237,26 +237,13 @@ final class MenuBarManager: NSObject {
         let weekTraffic = enabled.contains(.weekTraffic)
             ? trafficTracker.weekEntries.reduce(UInt64(0)) { $0 + $1.rx + $1.tx }
             : 0
-        let parts = makeStatusParts(enabled: enabled,
-                                    snapshot: systemMonitor?.snapshot,
-                                    todayTraffic: trafficTracker.todayRx + trafficTracker.todayTx,
-                                    weekTraffic: weekTraffic,
-                                    tokenTotals: harnessUsage?.snapshot().totals)
         let separator: String
         switch displayPreferences.density {
         case .compact: separator = "  "
         case .comfortable: separator = "   "
         case .relaxed: separator = "  ·  "
         }
-        var alertPrefix = ""
-        if displayPreferences.alertsEnabled {
-            let cpu = systemMonitor?.snapshot?.cpu?.totalUsage ?? 0
-            let memPct = systemMonitor?.snapshot?.memory.map { m in m.total > 0 ? Double(m.used) / Double(m.total) : 0 } ?? 0
-            if (enabled.contains(.cpu) && cpu >= displayPreferences.cpuAlertThreshold) ||
-               (enabled.contains(.memory) && memPct >= displayPreferences.memoryAlertThreshold) {
-                alertPrefix = "⚠️ "
-            }
-        }
+        let alertPrefix = statusAlertPrefix(enabled: enabled)
         // 布局偏好：单行 / 两行（card 在菜单栏高度受限时按两行呈现）
         let layout = MenuBarDisplayLogic.layout(fromRawValue: displayPreferences.layout.rawValue)
         // 暂停态给一个可辨识的前缀（图标改动成本高：状态栏文本是唯一稳定的呈现面）
@@ -272,6 +259,13 @@ final class MenuBarManager: NSObject {
             finishUpdateTick()
             return
         }
+        // 文本片段只在图标路径落空时才拼：图标路径下每秒再拼一份字符串是纯浪费
+        // （两条路径的取数口径相同，见 MenuBarManager+StatusTitle.swift）
+        let parts = makeStatusParts(enabled: enabled,
+                                    snapshot: systemMonitor?.snapshot,
+                                    todayTraffic: trafficTracker.todayRx + trafficTracker.todayTx,
+                                    weekTraffic: weekTraffic,
+                                    tokenTotals: harnessUsage?.snapshot().totals)
         applyTextStatus(parts: parts, alertPrefix: alertPrefix, pausePrefix: pausePrefix,
                         layout: layout, separator: separator)
         finishUpdateTick()
