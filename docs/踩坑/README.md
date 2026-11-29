@@ -25,7 +25,7 @@
 - [生产日志不可观测](构建/生产日志不可观测.md) — LaunchServices 启动的 .app 丢弃 stdout，默认 ConsoleLogger 导致生产零日志；需在组合根注入 OSLogLogger
 - [菜单项清理误删无关条目](构建/菜单项清理误删无关条目.md) — 按「tag >= 阈值」无界扫描清理菜单项会误删其他模块的高位 tag 入口；须改用有界区间 [base, base+span)
 - [Swift 扩展不能有存储属性](构建/Swift扩展不能有存储属性.md) — 按门禁拆文件时，存储属性与 override 方法必须留在主类，跨文件成员需放宽为 internal
-- [发布说明在 GitHub 上「点不动」还挂了个假贡献者](构建/发布说明在GitHub上点不动.md) — compare 链接拼了 origin 的 codeup owner（404）、短 hash 不是链接、提交标题里的 `@Sendable` 被当成用户提及挂进 Contributors；回归脚本 `Scripts/test-release-notes.sh`
+- [发布说明在 GitHub 上「点不动」还挂了个假贡献者](构建/发布说明在GitHub上点不动.md) — compare 链接拼了镜像远端的 owner（在 GitHub 上是 404）、短 hash 不是链接、提交标题里的 `@Sendable` 被当成用户提及挂进 Contributors；回归脚本 `Scripts/test-release-notes.sh`
 - [Intel runner 打包超时被取消](构建/Intel-runner打包超时被取消.md) — 一半矩阵 success、另一半 `cancelled` 且耗时正好顶到 `timeout-minutes`，是 runner 侧被掐断而非代码失败；`cancelled` 的 job 取不到日志属正常，用 job 清单 + steps 时间戳取证，处置是 `rerun-failed-jobs` 而不是重打 tag
 
 ### 运行时

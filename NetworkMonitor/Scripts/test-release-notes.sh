@@ -2,7 +2,7 @@
 # 发布说明生成器回归 —— 断言「能点、不点名别人」
 #
 # 背景：v1.27.0 的 Release 正文里
-#   ① 唯一的「完整变更」链接指向 bsfeng/toolbar（本仓 origin 是 codeup），打开是 404；
+#   ① 唯一的「完整变更」链接指向镜像远端的 owner（不是 GitHub 仓库），打开是 404；
 #   ② 逐条提交只有反引号里的短 hash，一行都点不进去；
 #   ③ 提交标题里的 @Sendable 被 GitHub 渲染成组织提及，页脚凭空多出一个「贡献者 sendable」。
 # 三条都是「发出去才发现」，因此固化成断言：脚本改动先在这里红，不要等到发布后手改正文。
@@ -76,8 +76,8 @@ if [ -n "${GITHUB_REPOSITORY:-}" ] || git config --get remote.github.url >/dev/n
     has_repo_identity=1
 fi
 
-# ① 完整变更链接必须指向真实 GitHub 仓库（不能是 origin 的 codeup 用户名）
-check_absent "完整变更链接不指向 bsfeng（404 的那次）" "github.com/bsfeng/" "$notes"
+# ① 完整变更链接必须指向真实 GitHub 仓库（不能是镜像远端的 owner）
+check_absent "完整变更链接不指向镜像远端 owner（404 的那次）" "github.com/bsfeng/" "$notes"
 if [ "$has_repo_identity" = "1" ]; then
     check_contains "完整变更链接指向 ${REPO}" "github.com/${REPO}/compare/" "$notes"
     check_contains "commit 链接指向 ${REPO}/commit" "github.com/${REPO}/commit/" "$notes"

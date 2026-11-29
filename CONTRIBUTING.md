@@ -46,10 +46,20 @@ bash NetworkMonitor/Scripts/check-file-size.sh
 
 ## 发布流程
 
-1. 更新版本号：`NetworkMonitor/Scripts/build-app.sh` 里的 `CFBundleShortVersionString`，以及 `AGENTS.md` 的版本行
-2. 提交并推送 `main`，等 CI 绿
-3. 打 tag 并推送：`git tag -a v1.3.2 -m "NetworkMonitor 1.3.2" && git push origin v1.3.2`
-4. Release 工作流自动构建、签名并上传 `Yilan-<arch>.app.zip`（解压即「一览.app」）
+一条命令走完（版本号、提交、tag、推送、等 Release 到终态都由它代劳）：
+
+```bash
+NetworkMonitor/Scripts/release.sh 1.34.0            # 真发版
+NetworkMonitor/Scripts/release.sh 1.34.0 --dry-run  # 只检查不改文件
+```
+
+脚本按顺序做：工作区干净 → 版本号校验 → 门禁与测试 → 远端 HEAD 的 CI 已绿 → 改
+`NetworkMonitor/version.env` 与 `AGENTS.md` 版本行并提交 → 推 `main` → 打 tag → 跟 Release
+workflow 到底，并逐个核对五个资产是否齐全。
+
+产物是 `Yilan-<版本>.dmg`（universal）+ `Yilan-<版本>-arm64.dmg` / `-x86_64.dmg`（单架构）+
+`SHA256SUMS.txt` + `update.json`。手动发版时把 `release.sh` 里对 `github` remote 的引用照抄
+即可——本仓只有一个 remote。
 
 ## 报告问题
 

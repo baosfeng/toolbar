@@ -7,10 +7,11 @@
 
 ## ① compare 链接指向 404：拼 URL 时拿的是 origin
 
-脚本原本按「先 `GITHUB_REPOSITORY`，没有就 `remote.origin.url`」取仓库。本仓
-`origin` 是 codeup（`git@codeup.aliyun.com:bsfeng/toolbar.git`），GitHub 上是另一个 remote
+脚本原本按「先 `GITHUB_REPOSITORY`，没有就 `remote.origin.url`」取仓库。当时本仓
+`origin` 指向阿里云 codeup（owner 是 `bsfeng`），GitHub 上是另一个 remote
 （`github → baosfeng/toolbar`）——本地跑脚本时拼出来的是 `github.com/bsfeng/toolbar/...`，
-在 GitHub 上 404。
+在 GitHub 上 404。**这份重复的 origin 已下线（2026-11-29），现在只剩 `github` 一个 remote**，
+但下面这条判据仍然保留：换机器克隆、或将来又加镜像远端时，脚本不能假定某个 remote 的名字。
 
 CI 里没暴露：Actions 自带 `GITHUB_REPOSITORY=baosfeng/toolbar`，所以 CI 日志里的链接是对的。
 **「本机跑一次看着没问题、CI 跑出来也对」不等于发布正文对**——v1.27.0 的正文是人工手改过的
@@ -50,7 +51,7 @@ ghops api POST /markdown --confirm \
 ## 回归
 
 `bash NetworkMonitor/Scripts/test-release-notes.sh`：跑真实 tag 区间，断言 compare 链接
-指向 GitHub 仓库而不是 codeup owner、每条 hash 都可点、正文没有裸 `@`、邮箱里的 `@` 不被误伤。
+指向真实的 GitHub 仓库（不是某个镜像远端的 owner）、每条 hash 都可点、正文没有裸 `@`、邮箱里的 `@` 不被误伤。
 CI 与 `Scripts/release.sh` 都先过它——发布后再手改正文是最贵的修法。
 
 ## 改已发布的 Release

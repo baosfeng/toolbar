@@ -79,7 +79,7 @@ jobs:
           done
 
       # 发布说明生成器回归：v1.27.0 的三处「发出去才发现」在这里前置
-      # （compare 链接指向 404 的 codeup owner / 逐条 hash 不可点 / @Sendable 在页脚挂出假贡献者）
+      # （compare 链接指向镜像远端的 owner、在 GitHub 上是 404 / 逐条 hash 不可点 / @Sendable 在页脚挂出假贡献者）
       - name: Release notes regression
         run: bash NetworkMonitor/Scripts/test-release-notes.sh
 

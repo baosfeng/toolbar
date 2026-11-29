@@ -9,7 +9,7 @@
 # - 纯 bash 实现，兼容 macOS 自带的 bash 3.2（不用关联数组 / mapfile / ${x,,}）
 # - 组内按提交时间顺序排列；没有条目的分组不输出
 # - 无 git 环境（或不在仓库内）时输出通用说明并以 0 退出，发布流程继续
-# - 完整变更链接的仓库从 GITHUB_REPOSITORY 优先取，其次从 origin remote 推导
+# - 完整变更链接的仓库从 GITHUB_REPOSITORY 优先取，其次找指向 github.com 的 remote
 
 set -o pipefail
 
@@ -95,8 +95,9 @@ repo_slug() {
         normalize_repo "${GITHUB_REPOSITORY}"
         return 0
     fi
-    # 优先取 GitHub remote：本仓 origin 指向 codeup（bsfeng/toolbar），
-    # 拿它拼出的 compare 链接在 GitHub 上是 404——v1.27.0 的「完整变更」就这么点不动过。
+    # 找指向 github.com 的 remote，而不是假定 remote 名字——本仓曾把 origin 指向一个
+    # 镜像远端（owner 不同），拿它拼出的 compare 链接在 GitHub 上是 404：
+    # v1.27.0 的「完整变更」就这么点不动过。
     local name url
     for name in github origin; do
         url=$(git config --get "remote.${name}.url" 2>/dev/null || true)
