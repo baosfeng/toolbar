@@ -5,9 +5,9 @@ import NetworkMonitorDesign
 
 /// 近 N 日下行流量柱状图 — 业务只给语义数据，绘制交给 `ChartView`
 ///
-/// 结构（自上而下）：数值（9pt 等宽）→ 柱体（圆角 2pt，今天用强调色）→ 日期（9pt 等宽）。
-/// 两条标签带的高度把「文字行 + 与柱体的间隙」一次给清（12 + 4 / 6 + 12），
-/// 与改前手绘的落点一致；柱体区高度由调用方按版式预算给（网络页 40pt、其余默认 56pt）。
+/// 结构（自上而下）：数值（小号等宽，三级色）→ 柱体（圆角 2pt，今天用强调色）→ 日期（二级色）。
+/// 两条标签带各 16pt（数值行 12 + 间隙 4 / 日期行 12 + 上下各 2pt 留白），
+/// 总高 = 16 + 柱体区 + 16 与改前一致；柱体区高度由调用方按版式预算给（网络页 40pt、其余默认 56pt）。
 ///
 /// 绘制本身已收口到 `ChartView`：归一化、最小可见高度、悬停命中与气泡、位图缓存都在基础层，
 /// 这里只把「语义数据 + 主题色」翻译成一份 `ChartSpec`。
@@ -51,25 +51,19 @@ final class MenuPanelBarsView: NSView {
         }
     }
 
-    /// 数值行高度（9pt 等宽字体的行高）
-    private static let valueRowHeight: CGFloat = 12
-    /// 日期行高度
-    private static let labelRowHeight: CGFloat = 12
-    /// 数值行与柱体之间的间隙
-    private static let topGap: CGFloat = 4
-    /// 柱体与日期行之间的间隙
-    private static let bottomGap: CGFloat = 6
+    /// 柱体上方的标签带高度（数值行 12 + 与柱体的间隙 4）
+    private static let topBandHeight: CGFloat = 16
+    /// 柱体下方的标签带高度（日期行 12 + 上下各 2pt 留白）
+    ///
+    /// 取 16 而不是改前绘制里的「6 + 12」：改前视图总高只有 12 + barArea + 12 + 8 = 72pt，
+    /// 日期行末 1–2pt 实际被裁掉；这里总高保持 72pt 不变，日期行在带内垂直居中。
+    private static let bottomBandHeight: CGFloat = 16
     /// 单柱最大宽度（只有 1-2 天数据时不把整行撑满）
     private static let maxColumnWidth: CGFloat = 44
     /// 有数据就看得见的最小柱高
     private static let minBarHeight: CGFloat = 2
     /// 柱体区默认最大高度（额度页 / Token 页用满高）
     private static let defaultBarAreaHeight: CGFloat = 56
-
-    /// 柱体上方的标签带高度（数值行 + 间隙）
-    private static var topBandHeight: CGFloat { valueRowHeight + topGap }
-    /// 柱体下方的标签带高度（间隙 + 日期行）
-    private static var bottomBandHeight: CGFloat { bottomGap + labelRowHeight }
 
     /// 本实例的柱体区高度
     ///
@@ -125,7 +119,9 @@ final class MenuPanelBarsView: NSView {
             labels: ChartSpec.Labels(top: bars.map(\.valueText),
                                      bottom: bars.map(\.label),
                                      topHeight: Self.topBandHeight,
-                                     bottomHeight: Self.bottomBandHeight),
+                                     bottomHeight: Self.bottomBandHeight,
+                                     topColor: MenuPanelStyle.tertiaryText,
+                                     bottomColor: MenuPanelStyle.secondaryText),
             hover: ChartSpec.Hover(
                 tooltips: bars.map { $0.detail ?? $0.valueText },
                 visual: .bubble(background: MenuPanelStyle.dynamicLabel(alpha: 0.92),
@@ -140,7 +136,6 @@ final class MenuPanelBarsView: NSView {
                          barHighlight: MenuPanelStyle.accentColor,
                          barCorner: 2,
                          labelFont: MenuPanelStyle.smallValueFont,
-                         labelColor: .tertiaryLabelColor,
                          labelHighlight: MenuPanelStyle.accentColor),
             animation: 0
         )
