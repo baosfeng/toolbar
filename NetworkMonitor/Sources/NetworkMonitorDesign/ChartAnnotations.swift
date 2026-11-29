@@ -22,8 +22,10 @@ package enum ChartAnnotations {
                 path.move(to: NSPoint(x: plot.minX, y: y))
                 path.line(to: NSPoint(x: plot.maxX, y: y))
             }
-            path.lineWidth = 1
-            path.setLineDash([2, 3], count: 2, phase: 0)
+            path.lineWidth = axis.gridWidth
+            if !axis.gridDash.isEmpty {
+                path.setLineDash(axis.gridDash, count: axis.gridDash.count, phase: 0)
+            }
             grid.setStroke()
             path.stroke()
         }
@@ -47,7 +49,8 @@ package enum ChartAnnotations {
         guard let labels = spec.labels else { return }
         guard !labels.top.isEmpty || !labels.bottom.isEmpty else { return }
         let font = spec.style.labelFont ?? .monospacedDigitSystemFont(ofSize: 9, weight: .regular)
-        let baseColor = spec.style.labelColor ?? .secondaryLabelColor
+        let topBase = labels.topColor ?? spec.style.labelColor ?? .tertiaryLabelColor
+        let bottomBase = labels.bottomColor ?? spec.style.labelColor ?? .secondaryLabelColor
         let highlight = spec.style.labelHighlight ?? .controlAccentColor
         let rects = columns(spec: spec, values: values, in: plot)
         let topHeight = labels.topHeight
@@ -57,16 +60,19 @@ package enum ChartAnnotations {
 
         for (index, rect) in rects.enumerated() {
             let isHot = index == hoveredIndex || index == spec.highlightIndex
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: font, .foregroundColor: isHot ? highlight : baseColor,
+            let topAttributes: [NSAttributedString.Key: Any] = [
+                .font: font, .foregroundColor: isHot ? highlight : topBase,
+            ]
+            let bottomAttributes: [NSAttributedString.Key: Any] = [
+                .font: font, .foregroundColor: isHot ? highlight : bottomBase,
             ]
             if index < labels.top.count, !labels.top[index].isEmpty {
-                drawCentered(labels.top[index], attributes: attributes,
+                drawCentered(labels.top[index], attributes: topAttributes,
                              centerX: rect.midX, top: topY, boundsWidth: plot.width)
             }
             if index < labels.bottom.count, !labels.bottom[index].isEmpty {
                 let top = plot.maxY + max(0, (bottomHeight - textHeight) / 2)
-                drawCentered(labels.bottom[index], attributes: attributes,
+                drawCentered(labels.bottom[index], attributes: bottomAttributes,
                              centerX: rect.midX, top: top, boundsWidth: plot.width)
             }
         }

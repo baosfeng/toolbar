@@ -146,7 +146,7 @@ package final class ChartView: NSView {
         let widest = axis.ticks
             .map { ($0.text as NSString).size(withAttributes: attributes).width }
             .max() ?? 0
-        return max(axis.minimumGutter, (widest + 5).rounded(.up))
+        return max(axis.minimumGutter, (widest + axis.gutterPadding).rounded(.up))
     }
 
     // MARK: - 绘制

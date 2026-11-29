@@ -63,6 +63,10 @@ package struct ChartSpec: Equatable {
         package var labelColor: NSColor?
         /// 柱顶 / 柱底标签高亮色（今天 / 悬停）
         package var labelHighlight: NSColor?
+        /// 面积渐变起点透明度（顶部浓）
+        package var fillTopAlpha: CGFloat
+        /// 面积渐变终点透明度（底部透明）
+        package var fillBottomAlpha: CGFloat
 
         package init(line: NSColor,
                      fill: NSColor? = nil,
@@ -81,7 +85,9 @@ package struct ChartSpec: Equatable {
                      axisFont: NSFont? = nil,
                      labelFont: NSFont? = nil,
                      labelColor: NSColor? = nil,
-                     labelHighlight: NSColor? = nil) {
+                     labelHighlight: NSColor? = nil,
+                     fillTopAlpha: CGFloat = 0.28,
+                     fillBottomAlpha: CGFloat = 0.02) {
             self.line = line
             self.fill = fill
             self.overlay = overlay
@@ -100,6 +106,8 @@ package struct ChartSpec: Equatable {
             self.labelFont = labelFont
             self.labelColor = labelColor
             self.labelHighlight = labelHighlight
+            self.fillTopAlpha = fillTopAlpha
+            self.fillBottomAlpha = fillBottomAlpha
         }
     }
 
@@ -126,13 +134,25 @@ package struct ChartSpec: Equatable {
         package var ticks: [Tick]
         /// 刻度栏最小宽度（窄刻度不白占宽度）
         package var minimumGutter: CGFloat
+        /// 刻度文字与绘图区之间的间隙（Token 页 5pt / 额度页 4pt，沿用各自旧口径）
+        package var gutterPadding: CGFloat
+        /// 网格虚线（空数组 = 实线；面积图的参考线是实线 0.5pt）
+        package var gridDash: [CGFloat]
+        /// 网格线宽
+        package var gridWidth: CGFloat
 
         package init(gridFractions: [CGFloat] = [],
                      ticks: [Tick] = [],
-                     minimumGutter: CGFloat = 20) {
+                     minimumGutter: CGFloat = 20,
+                     gutterPadding: CGFloat = 4,
+                     gridDash: [CGFloat] = [2, 3],
+                     gridWidth: CGFloat = 1) {
             self.gridFractions = gridFractions
             self.ticks = ticks
             self.minimumGutter = minimumGutter
+            self.gutterPadding = gutterPadding
+            self.gridDash = gridDash
+            self.gridWidth = gridWidth
         }
     }
 
@@ -148,15 +168,23 @@ package struct ChartSpec: Equatable {
         package var topHeight: CGFloat
         /// 柱体下方的标签带高度
         package var bottomHeight: CGFloat
+        /// 柱顶文案色（nil = 用 style.labelColor）
+        package var topColor: NSColor?
+        /// 柱底文案色（nil = 用 style.labelColor；网络页日期行是二级色）
+        package var bottomColor: NSColor?
 
         package init(top: [String] = [],
                      bottom: [String] = [],
                      topHeight: CGFloat = 0,
-                     bottomHeight: CGFloat = 0) {
+                     bottomHeight: CGFloat = 0,
+                     topColor: NSColor? = nil,
+                     bottomColor: NSColor? = nil) {
             self.top = top
             self.bottom = bottom
             self.topHeight = topHeight
             self.bottomHeight = bottomHeight
+            self.topColor = topColor
+            self.bottomColor = bottomColor
         }
     }
 

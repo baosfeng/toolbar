@@ -94,18 +94,28 @@ package enum ChartRenderer {
     // MARK: 面积
 
     private static func drawArea(spec: ChartSpec, values: [Double], overlay: [Double], in rect: NSRect) {
-        drawAreaGrid(in: rect, color: spec.style.grid)
-        let area = ChartMath.areaPoints(values, in: rect, maximum: spec.maximum)
+        // 参考线走同一套 axis 声明（档位 / 实虚 / 线宽都由业务给）：面积图的 0.25·0.5·0.75 三条实线
+        // 与柱图网格是同一件事，不再各画一份
+        if spec.axis != nil {
+            ChartAnnotations.drawAxis(spec: spec, in: rect)
+        }
+        // 上下内缩 1pt：面积与折线贴边时半个像素不被裁（与改造前 insetBy(dy:) 同口径）
+        let inset = spec.style.plotInset
+        let inner = CGRect(x: rect.minX, y: rect.minY + inset,
+                           width: rect.width, height: max(0, rect.height - inset * 2))
+        guard inner.height > 0 else { return }
+        let area = ChartMath.areaPoints(values, in: inner, maximum: spec.maximum)
         if let fill = spec.style.fill {
-            fillArea(area, fill: fill, rect: rect, gradient: true)
+            fillArea(area, fill: fill, rect: inner, gradient: true,
+                     topAlpha: spec.style.fillTopAlpha, bottomAlpha: spec.style.fillBottomAlpha)
         }
         // 叠加带：上沿 = values、下沿 = values - overlay（CPU 系统态叠在用户态之上）
         if overlay.count == values.count, !overlay.isEmpty {
             let lower = zip(values, overlay).map { max(0, $0 - $1) }
-            let band = ChartMath.bandPoints(lower: lower, upper: values, in: rect, maximum: spec.maximum)
-            fillArea(band, fill: spec.style.overlay ?? .clear, rect: rect)
+            let band = ChartMath.bandPoints(lower: lower, upper: values, in: inner, maximum: spec.maximum)
+            fillArea(band, fill: spec.style.overlay ?? .clear, rect: inner)
         }
-        let points = ChartMath.linePoints(values, in: rect, maximum: spec.maximum)
+        let points = ChartMath.linePoints(values, in: inner, maximum: spec.maximum)
         guard points.count >= 2 else { return }
         stroke(points, color: spec.style.line, width: spec.style.lineWidth, dash: [])
     }
@@ -115,7 +125,9 @@ package enum ChartRenderer {
     /// 用 CG 渐变而不是 NSGradient.draw(in:angle:)：后者在 flipped 上下文里方向随实现细节，
     /// 同一份代码在两张卡上可能一正一反；这里显式给起止点，方向由调用方的坐标系决定。
     private static func fillArea(_ points: [CGPoint], fill: NSColor, rect: NSRect,
-                                 gradient: Bool = false) {
+                                 gradient: Bool = false,
+                                 topAlpha: CGFloat = 0.28,
+                                 bottomAlpha: CGFloat = 0.02) {
         guard points.count >= 3 else { return }
         let path = polygon(points)
         guard gradient,
@@ -126,8 +138,8 @@ package enum ChartRenderer {
             return
         }
         let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-        let colors = [base.withAlphaComponent(0.28).cgColor,
-                      base.withAlphaComponent(0.02).cgColor] as CFArray
+        let colors = [base.withAlphaComponent(topAlpha).cgColor,
+                      base.withAlphaComponent(bottomAlpha).cgColor] as CFArray
         guard let gradientFill = CGGradient(colorsSpace: space, colors: colors,
                                             locations: [0, 1]) else {
             fill.setFill()
@@ -262,18 +274,4 @@ package enum ChartRenderer {
                width: plot.width, height: spec.style.baselineHeight).fill()
     }
 
-    /// 面积图的三条水平参考线（上 / 中 / 下边），只在面积图用
-    private static func drawAreaGrid(in rect: NSRect, color: NSColor?) {
-        guard let color else { return }
-        color.setStroke()
-        for ratio in [0.0, 0.5, 1.0] {
-            let y = rect.minY + rect.height * CGFloat(ratio)
-            let line = NSBezierPath()
-            line.move(to: CGPoint(x: rect.minX, y: y))
-            line.line(to: CGPoint(x: rect.maxX, y: y))
-            line.lineWidth = 0.5
-            line.setLineDash([2, 3], count: 2, phase: 0)
-            line.stroke()
-        }
-    }
 }
