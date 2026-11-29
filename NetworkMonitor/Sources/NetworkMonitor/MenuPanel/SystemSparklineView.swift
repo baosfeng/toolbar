@@ -139,16 +139,15 @@ final class SystemAreaChartView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// 内核铺满本视图，上下各让 1pt（2pt 折线贴边会被裁半个像素，与卡片侧同一口径）
+    /// 内核铺满本视图：上下 1pt 的内缩由基础层 `Style.plotInset` 做（业务侧不重复让位）
     private func installChart() {
-        let inset = SystemChartDrawing.areaPlotInset
         chart.translatesAutoresizingMaskIntoConstraints = false
         addSubview(chart)
         NSLayoutConstraint.activate([
             chart.leadingAnchor.constraint(equalTo: leadingAnchor),
             chart.trailingAnchor.constraint(equalTo: trailingAnchor),
-            chart.topAnchor.constraint(equalTo: topAnchor, constant: inset),
-            chart.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
+            chart.topAnchor.constraint(equalTo: topAnchor),
+            chart.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
     }
 

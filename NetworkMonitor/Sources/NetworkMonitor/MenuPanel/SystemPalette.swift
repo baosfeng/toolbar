@@ -141,36 +141,4 @@ enum SystemPalette {
     static func accent(_ family: Family) -> NSColor { color(family.accentToken) }
     /// 卡片数值 / 图例文字色
     static func ink(_ family: Family) -> NSColor { color(family.inkToken) }
-
-    // MARK: 渐变填充
-
-    /// 同一 token 的纵向渐变填充（顶部浓、底部透明）— 面积图 / 堆叠段 / 环形扇区共用
-    ///
-    /// 手动走 `CGGradient` 而不是 `NSGradient(angle:)`：图表视图是 flipped 的，
-    /// 角度语义在翻转坐标系里容易画反；这里直接给 start/end 两个坐标点，顶部恒为 minY。
-    static func fillVerticalGradient(_ path: NSBezierPath, in rect: NSRect, color: NSColor,
-                                     topAlpha: CGFloat = 0.28, bottomAlpha: CGFloat = 0.02) {
-        guard rect.width > 0, rect.height > 0, path.isEmpty == false,
-              let context = NSGraphicsContext.current?.cgContext,
-              let base = color.usingColorSpace(.sRGB) else { return }
-        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-        let colors = [base.withAlphaComponent(topAlpha).cgColor,
-                      base.withAlphaComponent(bottomAlpha).cgColor] as CFArray
-        guard let gradient = CGGradient(colorsSpace: space, colors: colors,
-                                        locations: [0, 1]) else { return }
-        context.saveGState()
-        path.addClip()
-        context.drawLinearGradient(gradient,
-                                   start: CGPoint(x: rect.minX, y: rect.minY),
-                                   end: CGPoint(x: rect.minX, y: rect.maxY),
-                                   options: [])
-        context.restoreGState()
-    }
-
-    /// 沿矩形高度做渐变填充（先按路径裁切）
-    static func fillVerticalGradient(in rect: NSRect, color: NSColor,
-                                     topAlpha: CGFloat = 0.28, bottomAlpha: CGFloat = 0.02) {
-        fillVerticalGradient(NSBezierPath(rect: rect), in: rect, color: color,
-                             topAlpha: topAlpha, bottomAlpha: bottomAlpha)
-    }
 }

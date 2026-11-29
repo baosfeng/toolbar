@@ -31,10 +31,9 @@ enum SystemChartDrawing {
     /// 采样窗口（与 1 秒采样 / 60 秒窗口一致）
     static let sampleLimit = 60
 
-    /// 面积图上下内缩 —— 2pt 折线贴边会被裁掉半个像素（改造前 `insetBy(dy: 1)` 同口径）
-    static let areaPlotInset: CGFloat = 1
+    /// 负载三线四周内缩（改造前 `insetBy(dx: 1, dy: 1)` 同口径；`.lines` 没有 plotInset 字段）
+    /// 面积图不走这里：基础层的 `Style.plotInset` 已对 `.area` 生效，业务侧再加让位会内缩两次。
 
-    /// 负载三线四周内缩（改造前 `insetBy(dx: 1, dy: 1)` 同口径）
     static let loadPlotInset: CGFloat = 1
 
     /// 清洗采样：只保留最近 `sampleLimit` 个点，非有限值归零
@@ -64,6 +63,9 @@ enum SystemChartDrawing {
     ///
     /// 自适应纵轴会把 2% 的系统态在 20% 总量下画成 10% 画布高（看着占三分之一、卡面却写 15%），
     /// 图在说谎；百分比与画布高度必须一一对应，故叠加模式钉死 1.0。
+    ///
+    /// 改造前口径：参考线 0.25/0.5/0.75 实线 0.5pt（走 axis 声明）、折线 2pt、内缩 1pt、
+    /// 叠加模式渐变比单序列更浓（0.30 → 0.03 而非 0.28 → 0.02）。
     static func areaSpec(values: [Double], overlayValues: [Double],
                          lineColor: NSColor, overlayColor: NSColor,
                          fixedMaximum: Double?, gridColor: NSColor) -> ChartSpec {
@@ -73,19 +75,23 @@ enum SystemChartDrawing {
                              values: values,
                              overlayValues: isOverlay ? overlayValues : [],
                              maximum: fixedMaximum ?? (isOverlay ? 1 : nil),
+                             axis: ChartSpec.Axis(gridFractions: [0.25, 0.5, 0.75],
+                                                  gridDash: [], gridWidth: 0.5),
                              style: .init(line: lineColor,
                                           fill: lineColor,
                                           overlay: isOverlay ? overlayColor : nil,
                                           grid: gridColor,
-                                          lineWidth: 2))
+                                          lineWidth: 2,
+                                          plotInset: 1,
+                                          fillTopAlpha: isOverlay ? 0.30 : 0.28,
+                                          fillBottomAlpha: isOverlay ? 0.03 : 0.02))
         spec.sampleLimit = sampleLimit
         return spec
     }
 
     /// 负载三线声明：15m 细虚线 / 5m 中实线 / 1m 粗实线（后者压在最上层）+ 核数参考虚线
     ///
-    /// 参考虚线借 `axis.gridFractions` 那一条水平网格线（刻度栏宽度恒 0，不占位置）；
-    /// 无数据时把中线画成灰色网格线，避免整格空白被误读成渲染失败。
+    /// 参考虚线借 `axis.gridFractions` 的一条水平网格线；无数据时中线画成灰网格线兜底。
     static func loadSpec(short: [Double], medium: [Double], long: [Double],
                          coreCount: Int, axisMaximum: Double,
                          shortColor: NSColor, mediumColor: NSColor, longColor: NSColor,
@@ -123,8 +129,8 @@ enum SystemChartDrawing {
 
     // MARK: - 绘制（AppKit 视图与自绘卡片同源）
     //
-    // 首屏五卡改成整卡自绘后，图上内容（面积图 / 迷你折线 / 负载三线）仍必须与
-    // 二级详情页里的同名视图逐像素一致，因此绘制只留一份：都走 `render`。
+    // 首屏五卡整卡自绘后，图上内容（面积图 / 迷你折线 / 负载三线）仍须与二级详情页
+    // 同名视图逐像素一致，故绘制只留一份：都走 `render`。
 
     /// 迷你折线：同族纵向渐变面积 + 折线（无数据时贴一条轨道线，避免整格空白）
     @MainActor
@@ -144,8 +150,7 @@ enum SystemChartDrawing {
         let spec = areaSpec(values: values, overlayValues: overlayValues,
                             lineColor: lineColor, overlayColor: overlayColor,
                             fixedMaximum: fixedMaximum, gridColor: gridColor)
-        render(spec, values: values, overlay: overlayValues,
-               in: rect.insetBy(dx: 0, dy: areaPlotInset))
+        render(spec, values: values, overlay: overlayValues, in: rect)
     }
 
     /// 负载三线
@@ -165,8 +170,8 @@ enum SystemChartDrawing {
 
     /// 叠加带填充 —— 下沿 `lower`、上沿 `upper` 之间实心填充
     ///
-    /// 基础层的「带」只有一种表达：面积图的上沿 = 总量、下沿 = 总量 − 叠加值，
-    /// 所以这里把下沿换算成差值，几何仍由 `ChartMath.bandPoints` 统一算。
+    /// 基础层的「带」只有一种表达（上沿 = 总量、下沿 = 总量 − 叠加值），故把下沿换算成
+    /// 差值，几何仍由 `ChartMath.bandPoints` 统一算。
     @MainActor
     static func fillBand(lower: [Double], upper: [Double], in rect: CGRect,
                          maximum: Double, color: NSColor) {
