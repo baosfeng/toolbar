@@ -52,27 +52,6 @@ package enum TokenHoverTips {
         return "第 " + String(clamped + 1) + "/" + String(total) + " 个"
     }
 
-    /// 鼠标 x 落在第几列（nil = 不在任何列上：落在左侧刻度栏 / 视图外）
-    ///
-    /// 与点击通道（`TokenBarsView.mouseUp`）同一套列宽口径：列宽 = (绘图区宽 − 间隙) ÷ 列数，
-    /// 在刻度栏里返回 nil —— 否则鼠标划过左侧刻度时最左那根柱会一直亮着。
-    ///
-    /// - Parameters:
-    ///   - x: 鼠标在视图坐标里的 x（从左边界算）
-    ///   - plotMinX: 绘图区左边界（开了刻度栏时 = 刻度栏宽度）
-    ///   - plotWidth: 绘图区宽度
-    ///   - count: 列数（<= 0 时返回 nil）
-    ///   - gap: 列间隙（与绘制同值）
-    package static func columnIndex(x: Double, plotMinX: Double, plotWidth: Double,
-                                    count: Int, gap: Double = 2) -> Int? {
-        guard count > 0, plotWidth > 0 else { return nil }
-        guard x >= plotMinX else { return nil }
-        let columnWidth = max(1, (plotWidth - gap * Double(count - 1)) / Double(count))
-        let index = Int((x - plotMinX) / (columnWidth + gap))
-        guard index >= 0, index < count else { return nil }
-        return index
-    }
-
     /// 主图卡「切：」按钮的悬停说明（按钮改图标后，语义只能靠 tooltip 与读屏承载）
     package static func toggleHint(hourView: TokenHourView) -> String {
         let next = hourView == .stack ? "对比" : "堆叠"

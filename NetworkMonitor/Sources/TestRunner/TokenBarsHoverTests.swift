@@ -11,7 +11,7 @@ func runTokenBarsHoverTests() {
     print("\n🧪 Testing Token 主图悬停文案（柱 / 卡头动作按钮）...")
     testBucketTipFull()
     testBucketTipEmpty()
-    testColumnIndexBoundaries()
+    testPositionLabelBoundaries()
     testToggleHints()
     print("✅ Token 主图悬停文案（柱 / 动作按钮）works")
 }
@@ -52,52 +52,15 @@ private func testBucketTipEmpty() {
     assertEqual(requestTip.contains("3 次"), true, "但仍给出请求数")
 }
 
-// MARK: - 列命中边界
+// MARK: - 位置文案边界
 
-private func testColumnIndexBoundaries() {
-    // 绘图区 0…240pt、24 列、间隙 2pt → 列宽 (240 - 23*2)/24 = 8.0833
-    let plotWidth = 240.0
-    let count = 24
-    let gap = 2.0
-    let columnWidth = (plotWidth - gap * Double(count - 1)) / Double(count)
-
-    assertEqual(TokenHoverTips.columnIndex(x: 0, plotMinX: 0, plotWidth: plotWidth,
-                                           count: count, gap: gap), 0,
-                "最左端落在第一列（不是越界 -1）")
-    assertEqual(TokenHoverTips.columnIndex(x: plotWidth - 0.001, plotMinX: 0, plotWidth: plotWidth,
-                                           count: count, gap: gap), count - 1,
-                "最右端落在最后一列（不是越界 24）")
-    assertEqual(TokenHoverTips.columnIndex(x: plotWidth + 5, plotMinX: 0, plotWidth: plotWidth,
-                                           count: count, gap: gap) == nil, true,
-                "超出绘图区 → 没有命中列")
-    assertEqual(TokenHoverTips.columnIndex(x: -1, plotMinX: 0, plotWidth: plotWidth,
-                                           count: count, gap: gap) == nil, true,
-                "左侧越界 → 没有命中列")
-    // 刻度栏：绘图区从 22pt 起，落在刻度栏里的鼠标不该命中第一列
-    assertEqual(TokenHoverTips.columnIndex(x: 10, plotMinX: 22, plotWidth: plotWidth,
-                                           count: count, gap: gap) == nil, true,
-                "落在左侧刻度栏 → 不命中任何列（否则最左柱会一直亮着）")
-    assertEqual(TokenHoverTips.columnIndex(x: 22, plotMinX: 22, plotWidth: plotWidth,
-                                           count: count, gap: gap), 0,
-                "绘图区左边界正好是第一列")
-    // 逐列验证：第 k 列中心落在第 k 列
-    for index in 0..<count {
-        let center = 22 + Double(index) * (columnWidth + gap) + columnWidth / 2
-        assertEqual(TokenHoverTips.columnIndex(x: center, plotMinX: 22, plotWidth: plotWidth,
-                                                count: count, gap: gap), index,
-                    "第 \(index + 1) 列中心命中自己的列")
-    }
-    assertEqual(TokenHoverTips.columnIndex(x: 10, plotMinX: 0, plotWidth: 0, count: count, gap: gap) == nil,
-                true, "绘图区宽度为 0 → 没有命中列")
-    assertEqual(TokenHoverTips.columnIndex(x: 10, plotMinX: 0, plotWidth: plotWidth, count: 0, gap: gap) == nil,
-                true, "没有列 → 没有命中列")
+private func testPositionLabelBoundaries() {
     assertEqual(TokenHoverTips.positionLabel(index: 0, count: 24), "第 1/24 个", "首个位置文案")
     assertEqual(TokenHoverTips.positionLabel(index: 23, count: 24), "第 24/24 个", "末个位置文案")
     assertEqual(TokenHoverTips.positionLabel(index: 99, count: 24), "第 24/24 个", "越界下标夹到末列（不输出第 100/24 个）")
     assertEqual(TokenHoverTips.positionLabel(index: -3, count: 24), "第 1/24 个", "负下标夹到首列")
+    assertEqual(TokenHoverTips.positionLabel(index: 0, count: 0), "第 1/1 个", "没有列时也给出合法文案")
 }
-
-// MARK: - 卡头动作按钮说明
 
 private func testToggleHints() {
     let stack = TokenHoverTips.toggleHint(hourView: .stack)

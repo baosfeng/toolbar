@@ -201,12 +201,13 @@ final class TokenBarsView: NSView {
     private func lineSeries() -> [ChartSpec.Series] {
         var series: [ChartSpec.Series] = []
         if shape == .pair {
-            series.append(ChartSpec.Series(values: barValues, color: lineColor,
-                                           lineWidth: 1.6, centered: true,
-                                           inset: TokenPaneStyle.pairLineInset))
+            // 上期虚线先画（在下层），本期实线压在上面：与改前层级一致，重合时不遮住实线
             series.append(ChartSpec.Series(values: previousValues,
                                            color: TokenPaneStyle.ghostColor.withAlphaComponent(0.9),
                                            lineWidth: 1.2, dash: [3, 2.4], centered: true,
+                                           inset: TokenPaneStyle.pairLineInset))
+            series.append(ChartSpec.Series(values: barValues, color: lineColor,
+                                           lineWidth: 1.6, centered: true,
                                            inset: TokenPaneStyle.pairLineInset))
         }
         if let cumulativeSeries { series.append(cumulativeSeries) }

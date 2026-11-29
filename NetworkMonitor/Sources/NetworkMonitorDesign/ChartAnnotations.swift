@@ -87,7 +87,7 @@ package enum ChartAnnotations {
         case .none, .dim:
             return
         case .outline(let color):
-            let column = barRect(spec: spec, values: values, index: hoveredIndex, in: plot)
+            let column = columnRect(spec: spec, values: values, index: hoveredIndex, in: plot)
             guard column.width > 0 else { return }
             // 只用一个视觉信号——不叠色、不改透明度，主题换了也不用重调
             color.setStroke()
@@ -99,24 +99,30 @@ package enum ChartAnnotations {
             guard hoveredIndex < hover.tooltips.count else { return }
             let text = hover.tooltips[hoveredIndex]
             guard !text.isEmpty else { return }
-            let column = barRect(spec: spec, values: values, index: hoveredIndex, in: plot)
-            guard column.width > 0 else { return }
+            let bar = barRect(spec: spec, values: values, index: hoveredIndex, in: plot)
+            guard bar.width > 0 else { return }
             drawBubble(text, background: background, textColor: textColor,
-                       centerX: column.midX, above: column.minY, boundsWidth: plot.width,
+                       centerX: bar.midX, above: bar.minY, boundsWidth: plot.width,
                        font: spec.style.labelFont)
         }
     }
 
     // MARK: 共用
 
-    /// 单列矩形（悬停描边 / 气泡共用一份列布局，避免两处各算一套）
-    private static func barRect(spec: ChartSpec, values: [Double], index: Int, in plot: NSRect) -> NSRect {
+    /// 整列矩形（悬停描边用：零值柱也要能悬停到，否则「鼠标放上去没反应」）
+    private static func columnRect(spec: ChartSpec, values: [Double], index: Int, in plot: NSRect) -> NSRect {
         let rects = columns(spec: spec, values: values, in: plot)
         guard index < rects.count else { return .zero }
         let rect = rects[index]
-        // 整列高度（零值柱也要能悬停到，否则「鼠标放上去没反应」）
         return NSRect(x: rect.minX, y: plot.minY,
                       width: rect.width, height: plot.height)
+    }
+
+    /// 实际柱体矩形（悬停气泡贴在柱顶上方，不能贴在绘图区顶端）
+    private static func barRect(spec: ChartSpec, values: [Double], index: Int, in plot: NSRect) -> NSRect {
+        let rects = columns(spec: spec, values: values, in: plot)
+        guard index < rects.count else { return .zero }
+        return rects[index]
     }
 
     private static func columns(spec: ChartSpec, values: [Double], in plot: NSRect) -> [NSRect] {

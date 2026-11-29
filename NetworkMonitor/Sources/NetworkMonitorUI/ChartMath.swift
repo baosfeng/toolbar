@@ -61,12 +61,16 @@ public enum ChartMath {
     }
 
     /// 列中心折线点位 —— 柱图上的折线必须落在每根柱正中，不与柱边错位
+    ///
+    /// - Parameter gap: 柱间距。列中心 = (列宽 + 间距) 的步长，列宽 = (总宽 − 间隙 × (n−1)) ÷ n；
+    ///   gap 为 0 时退化成「整宽均分」，与逐列居中的口径一致。
     public static func centeredLinePoints(_ values: [Double],
                                           in rect: CGRect,
                                           maximum: Double?,
-                                          zeroRatio: CGFloat? = nil) -> [CGPoint] {
+                                          zeroRatio: CGFloat? = nil,
+                                          gap: CGFloat = 0) -> [CGPoint] {
         guard !values.isEmpty, rect.width > 0, rect.height > 0 else { return [] }
-        let step = rect.width / CGFloat(values.count)
+        let step = (rect.width + max(0, gap)) / CGFloat(values.count)
         return ratios(values, maximum: maximum, zeroRatio: zeroRatio).enumerated().map { index, ratio in
             CGPoint(x: rect.minX + (CGFloat(index) + 0.5) * step,
                     y: rect.minY + rect.height * (1 - ratio))

@@ -205,7 +205,7 @@ package enum ChartRenderer {
             guard rect.height > 0 else { continue }
             let color = barColor(spec, index: index, hovered: hoveredIndex)
             fillRounded(rect, radius: spec.style.barCorner,
-                        color: color.withAlphaComponent(alpha))
+                        color: dimmed(color, alpha: alpha))
         }
     }
 
@@ -220,8 +220,16 @@ package enum ChartRenderer {
         for (index, segment) in segments.enumerated() {
             guard segment.height > 0 else { continue }
             let color = index < spec.stackColors.count ? spec.stackColors[index] : spec.style.bar
-            fillRounded(segment, radius: 0, color: color.withAlphaComponent(alpha))
+            fillRounded(segment, radius: 0, color: dimmed(color, alpha: alpha))
         }
+    }
+
+    /// 压暗：在柱子自身透明度上再乘一档
+    ///
+    /// 不能直接 withAlphaComponent(alpha)：柱色本身带透明度（网络页普通柱是 24% 前景色），
+    /// 那样会被重置成完全不透明，一排柱子直接变实色。
+    private static func dimmed(_ color: NSColor, alpha: CGFloat) -> NSColor {
+        alpha >= 1 ? color : color.withAlphaComponent(color.alphaComponent * alpha)
     }
 
     private static func fillRounded(_ rect: CGRect, radius: CGFloat, color: NSColor) {
@@ -257,8 +265,9 @@ package enum ChartRenderer {
             let inner = CGRect(x: plot.minX, y: plot.minY + line.inset,
                                width: plot.width, height: max(0, plot.height - line.inset * 2))
             let maximum = line.maximum ?? shared
+            // 列中心折线按「列宽 + 间隙」步长排，才与柱中心严格对齐（24 桶时差约 2pt）
             let points = line.centered
-                ? ChartMath.centeredLinePoints(line.values, in: inner, maximum: maximum)
+                ? ChartMath.centeredLinePoints(line.values, in: inner, maximum: maximum, gap: spec.barGap)
                 : ChartMath.linePoints(line.values, in: inner, maximum: maximum)
             stroke(points, color: line.color, width: line.lineWidth, dash: line.dash)
         }
