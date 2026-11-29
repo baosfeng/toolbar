@@ -1,5 +1,6 @@
 import Foundation
 import NetworkMonitorCore
+import NetworkMonitorUI
 
 // MARK: - Token 页展示层测试（Hero / 对比条 / 分布行 / 状态带 / 格式化 / 模型装配）
 //
@@ -223,5 +224,8 @@ func runTokenPresentationTests() {
     testPaneModelMake()
     testBucketLegend()
     testDistroRowInit()
+    // 主图左侧刻度（网格档位 / 三档位置 / 缩写文案）同属展示口径：独立成文件，由这里一并驱动
+    // （TestSuites+Token 是登记表、已贴着同族合计基线，这一族只占已有入口一行）
+    runTokenChartGeometryTests()
     print("✅ Token 页展示层 works")
 }

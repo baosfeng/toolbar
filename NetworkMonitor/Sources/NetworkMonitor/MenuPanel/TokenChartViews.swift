@@ -1,5 +1,7 @@
 import AppKit
 import NetworkMonitorCore
+import NetworkMonitorDesign
+import NetworkMonitorUI
 
 // MARK: - Token 主图（三段堆叠柱 / 请求数柱 / 双折线对比 + 累计虚线）
 //
@@ -7,8 +9,12 @@ import NetworkMonitorCore
 
 /// 主图：三段堆叠柱 / 请求数柱 / 本周期 vs 上一周期双折线 + 累计虚线
 ///
-/// 口径：柱高按当前序列的单桶峰值归一（堆叠取 total、请求数取 request）；对比态不画柱，只画两条折线（实线本周期、虚线对照），
-/// 视觉按原型 `.cumlay` 的 cmpA / cmpB；每列可点开二级页（点击按 x 命中，点击区覆盖整列）。
+/// 口径：柱高按当前序列的单桶峰值归一（堆叠取 total、请求数取 request）；对比态不画柱，
+/// 只画两条折线（实线本周期、虚线对照）；每列可点开二级页（点击按整列命中）。
+///
+/// 绘制已收口到 `ChartView`（`NetworkMonitorDesign`）：归一化、堆叠分段、左侧刻度与网格、
+/// 悬停描边、位图缓存与点选都在基础层（见 docs/设计/基础设施-图表.md）；本类只把
+/// 「语义数据 + 主题色」翻译成一份 `ChartSpec`，对外 API 与改前逐项同名。
 final class TokenBarsView: NSView {
 
     /// 柱形态
@@ -18,9 +24,15 @@ final class TokenBarsView: NSView {
         case pair
     }
 
-    var onSelect: ((Int) -> Void)?
+    var onSelect: ((Int) -> Void)? {
+        didSet {
+            chart.onSelectIndex = onSelect
+            // 「可点选」是声明的一部分（光标形状也读它），回调换了要重装一次
+            applySpec()
+        }
+    }
 
-    // 跨文件访问（`TokenBarsView+Hover` 的悬停命中要读列数与单列数据）故去掉 private
+    /// 桶序列（时间正序：最早在前）
     var buckets: [TokenBucket] = []
     private var previous: [TokenBucket] = []
     private var cumulative: [Double] = []
@@ -33,21 +45,22 @@ final class TokenBarsView: NSView {
     /// 是否画左侧刻度（0 / 中值 / 峰值）与 4 条水平网格虚线（用量屏主图开；二级页小图不开）
     private var showsScale = false
     /// 桶是否为小时桶（今日 24 桶 = true；按天 = false）—— 只影响悬停文案里的「小时 / 天」
-    ///
-    /// 跨文件访问（`TokenBarsView+Hover` 读）故去掉 private。
     var isHourBuckets = true
-    /// 当前悬停的列（nil = 没有悬停）—— 画的时候在该列描一道边，鼠标落在哪根柱上一眼可见
+    /// 最近一次经 `applyHover` 强制的悬停列（nil = 没有）
+    ///
+    /// 常规悬停（鼠标移动 / 系统 toolTip / 描边）已由 `ChartView` 内部的追踪区接管；
+    /// 这里保留同名写入口给 DEBUG 取证（强制悬停截图）用，避免取证链路与绘制各改一份状态、
+    /// 出现「截图上亮的是第 2 根、toolTip 写第 3 根」。
     var hoveredIndex: Int?
-    /// 悬停追踪区（每次 updateTrackingAreas 重建，先摘旧的）
-    var trackingAreaRef: NSTrackingArea?
 
     /// 刻度栏最小宽度（窄刻度不白占宽度）
     static let minScaleGutter: CGFloat = 22
+
+    /// 图表内核（柱 / 折线 / 刻度 / 悬停 / 点选都在它内部，业务不自己 draw）
+    private let chart = ChartView()
+
     /// 左侧刻度栏宽度 —— 按当前刻度的最长标签现算（横轴刻度行读同一个值，柱与刻度才对得齐）
-    ///
-    /// 改前写死 34pt：\"1.128亿\" 这类七字符刻度宽约 45pt，右对齐后左端跑到 x < 0，
-    /// 首字符被视图裁掉（用量屏左侧刻度「112.8 万」「3056.4 万」都被切了头）。
-    private(set) var scaleGutter: CGFloat = TokenBarsView.minScaleGutter
+    var scaleGutter: CGFloat { chart.axisGutter }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -55,10 +68,24 @@ final class TokenBarsView: NSView {
         setAccessibilityRole(.group)
         setAccessibilityLabel("柱图")
         setAccessibilityHelp("点击任一柱可打开该时段详情")
+        installChart()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
+
+    /// 内核铺满本视图（宽高由外层约束决定）
+    private func installChart() {
+        // 读屏文案只挂在业务视图上（一处文案一条通道），内核不再上报一个无名 image 元素
+        chart.setAccessibilityElement(false)
+        addSubview(chart)
+        NSLayoutConstraint.activate([
+            chart.leadingAnchor.constraint(equalTo: leadingAnchor),
+            chart.trailingAnchor.constraint(equalTo: trailingAnchor),
+            chart.topAnchor.constraint(equalTo: topAnchor),
+            chart.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
 
     func update(buckets: [TokenBucket],
                 previous: [TokenBucket] = [],
@@ -79,20 +106,19 @@ final class TokenBarsView: NSView {
         self.pairMetric = pairMetric
         self.scaleMax = scaleMax
         self.showsScale = showsScale
-        // 刻度栏宽度跟着这批刻度的最长标签走：标签宽了栏跟着宽，不被裁；窄了不白占
-        if showsScale { scaleGutter = Self.gutterWidth(for: resolvedScale()) }
         setAccessibilityLabel(accessibility)
-        // 数据换了：旧列号可能越界，先清掉悬停态再重画（不清会画出不存在的提亮列）
+        // 数据换了：旧列号可能越界，先清掉悬停态再重装声明（不清会画出不存在的提亮列）
         hoveredIndex = nil
-        toolTip = nil
-        needsDisplay = true
+        chart.updateHover(nil)
+        applySpec()
     }
 
     /// 绘图区：开了左侧刻度就右移刻度栏宽度（柱、折线、累计虚线共用同一块）
     var plotRect: NSRect {
-        guard showsScale else { return bounds }
-        return NSRect(x: bounds.minX + scaleGutter, y: bounds.minY,
-                      width: max(1, bounds.width - scaleGutter), height: bounds.height)
+        let gutter = scaleGutter
+        guard gutter > 0 else { return bounds }
+        return NSRect(x: bounds.minX + gutter, y: bounds.minY,
+                      width: max(1, bounds.width - gutter), height: bounds.height)
     }
 
     /// 对比值（仅对比态用）：请求数取 request，三段取总 tok
@@ -107,137 +133,134 @@ final class TokenBarsView: NSView {
         pairMetric == .request ? TokenPaneStyle.requestColor : TokenPaneStyle.uncachedColor
     }
 
-    // MARK: 绘制
+    // MARK: - 声明组装（语义数据 + 主题色 → ChartSpec）
 
-    override func draw(_ dirtyRect: NSRect) {
-        guard !buckets.isEmpty else { return }
-        let count = buckets.count
-        let gap: CGFloat = 2
-        let plot = plotRect
-        let columnWidth = max(1, (plot.width - gap * CGFloat(count - 1)) / CGFloat(count))
+    /// 把这一批数据翻译成一份声明（内核只管画，不懂 Token 口径）
+    private func applySpec() {
+        guard !buckets.isEmpty else {
+            chart.spec = .empty
+            return
+        }
         let scale = resolvedScale()
-
-        // 网格在所有内容之下，柱 / 折线 / 累计虚线压在上面
-        if showsScale { drawScale(scale: scale, in: plot) }
-
-        if shape == .pair {
-            // 对比态不画柱（原型 #hBars 直接隐藏），整幅只有两条折线
-            drawPairLines(gap: gap, columnWidth: columnWidth, count: count, scale: scale)
-        } else {
-            drawColumns(gap: gap, columnWidth: columnWidth, scale: scale)
-        }
-
-        if showsCumulative, cumulative.count == count {
-            drawCumulative(columnWidth: columnWidth, gap: gap, count: count)
-        }
-
-        // 悬停列描一道边（画在最上层，柱体颜色不动）：
-        // 只用一个视觉信号——不叠色、不改透明度，主题换了也不用重调
-        if let hoveredIndex, hoveredIndex < count {
-            let column = columnRect(index: hoveredIndex, gap: gap, columnWidth: columnWidth)
-            TokenPaneStyle.accentText.withAlphaComponent(0.55).setStroke()
-            let outline = NSBezierPath(roundedRect: column.insetBy(dx: 0.5, dy: 0.5),
-                                       xRadius: 2, yRadius: 2)
-            outline.lineWidth = 1
-            outline.stroke()
-        }
+        var spec = ChartSpec(kind: kind,
+                             values: barValues,
+                             maximum: Double(scale),
+                             lines: lineSeries(),
+                             stacks: stackSegments,
+                             stackColors: stackPalette,
+                             axis: showsScale ? axisSpec(scale: scale) : nil,
+                             hover: hoverSpec,
+                             barGap: 2,
+                             barMaxWidth: .infinity,
+                             selectable: onSelect != nil,
+                             style: chartStyle)
+        // 堆叠柱不插值：柱高动而分段不动会画出一根「错位的柱」，基础层同口径，这里显式归零
+        if !spec.stacks.isEmpty { spec.animation = 0 }
+        chart.spec = spec
     }
 
-    /// 逐列画柱（堆叠 / 请求数两态共用）
-    private func drawColumns(gap: CGFloat, columnWidth: CGFloat, scale: Int) {
-        for index in buckets.indices {
-            let x = plotRect.minX + CGFloat(index) * (columnWidth + gap)
-            let column = NSRect(x: x, y: plotRect.minY, width: columnWidth, height: plotRect.height)
-            if shape == .stack {
-                drawStack(bucket: buckets[index], scale: scale, in: column)
-            } else {
-                drawRequest(bucket: buckets[index], scale: scale, in: column)
-            }
-        }
+    /// 图表形态：堆叠 / 请求数都是柱，对比态只画两条折线
+    private var kind: ChartSpec.Kind {
+        shape == .pair ? .lines : .bars
     }
 
-    private func drawStack(bucket: TokenBucket, scale: Int, in column: NSRect) {
-        TokenPaneStyle.trackColor.setFill()
-        NSBezierPath(roundedRect: column, xRadius: 2, yRadius: 2).fill()
-        guard bucket.total > 0 else { return }
-        let heights = [Double(bucket.cache), Double(bucket.uncached), Double(bucket.output)]
-            .map { $0 / Double(scale) * Double(column.height) }
-        var offset = column.minY
-        let colors = [TokenPaneStyle.cacheStackFill, TokenPaneStyle.uncachedColor, TokenPaneStyle.outputColor]
-        for (index, height) in heights.enumerated() where height > 0 {
-            let rect = NSRect(x: column.minX, y: offset, width: column.width, height: CGFloat(height))
-            colors[index].setFill()
-            NSBezierPath(rect: rect).fill()
-            offset += CGFloat(height)
-        }
+    /// 主序列：决定列宽、列命中与悬停列号（与柱高 / 折线共用同一个值口径）
+    private var barValues: [Double] {
+        buckets.map { Double(barValue($0)) }
     }
 
-    private func drawRequest(bucket: TokenBucket, scale: Int, in column: NSRect) {
-        TokenPaneStyle.trackColor.setFill()
-        NSBezierPath(roundedRect: column, xRadius: 2, yRadius: 2).fill()
-        guard bucket.request > 0 else { return }
-        let height = Double(bucket.request) / Double(scale) * Double(column.height)
-        let rect = NSRect(x: column.minX, y: column.minY, width: column.width, height: CGFloat(height))
-        TokenPaneStyle.requestColor.setFill()
-        NSBezierPath(rect: rect).fill()
-    }
-
-    /// 对比态折线：本周期实线 1.6pt、对照虚线 1.2pt（3 / 2.4 段，0.9 透明）
+    /// 堆叠分段（自下而上：缓存读 → 未缓存 → 输出）
     ///
-    /// 视觉取自原型 `.cumlay .cmpA / .cmpB`：点在列中心、两条线共用同一归一化基准；
-    /// 颜色沿用既有语义色——请求数用 requestColor、三段总量用 uncachedColor，对照固定 ghostColor。
-    private func drawPairLines(gap: CGFloat, columnWidth: CGFloat, count: Int, scale: Int) {
-        let inset = TokenPaneStyle.pairLineInset
-        let plot = plotRect
-        let plotHeight = max(1, plot.height - inset * 2)
-
-        func path(_ values: [TokenBucket]) -> NSBezierPath {
-            let line = NSBezierPath()
-            for index in 0..<count {
-                let value = index < values.count ? pairValue(values[index]) : 0
-                let x = plot.minX + (CGFloat(index) + 0.5) * (columnWidth + gap)
-                let ratio = min(1, max(0, Double(value) / Double(scale)))
-                let y = plot.minY + inset + CGFloat(ratio) * plotHeight
-                if index == 0 {
-                    line.move(to: NSPoint(x: x, y: y))
-                } else {
-                    line.line(to: NSPoint(x: x, y: y))
-                }
-            }
-            return line
+    /// 请求数态也走单段堆叠：基础层的「柱圆角」与「轨道圆角」共用一个字段（`style.barCorner`），
+    /// 单段堆叠（分段直角 + 轨道圆角）才能保住改前的「请求柱直角叠在圆角轨道上」。
+    private var stackSegments: [[Double]] {
+        switch shape {
+        case .stack:
+            return buckets.map { [Double($0.cache), Double($0.uncached), Double($0.output)] }
+        case .request:
+            return buckets.map { [Double($0.request)] }
+        case .pair:
+            return []
         }
-
-        // 对照线先画（在下层），本周期线压在上面
-        let previousPath = path(previous)
-        previousPath.lineWidth = 1.2
-        previousPath.lineJoinStyle = .round
-        previousPath.lineCapStyle = .round
-        previousPath.setLineDash([3, 2.4], count: 2, phase: 0)
-        TokenPaneStyle.ghostColor.withAlphaComponent(0.9).setStroke()
-        previousPath.stroke()
-
-        let currentPath = path(buckets)
-        currentPath.lineWidth = 1.6
-        currentPath.lineJoinStyle = .round
-        currentPath.lineCapStyle = .round
-        lineColor.setStroke()
-        currentPath.stroke()
     }
 
-    private func drawCumulative(columnWidth: CGFloat, gap: CGFloat, count: Int) {
-        guard let peak = cumulative.last, peak > 0 else { return }
-        let path = NSBezierPath()
-        for index in cumulative.indices {
-            let x = plotRect.minX + (CGFloat(index) + 0.5) * (columnWidth + gap)
-            let ratio = min(1, max(0, cumulative[index] / peak))
-            let y = plotRect.minY + CGFloat(ratio) * plotRect.height
-            if index == 0 { path.move(to: NSPoint(x: x, y: y)) } else { path.line(to: NSPoint(x: x, y: y)) }
+    /// 堆叠分段颜色（自下而上，与分段一一对应）
+    private var stackPalette: [NSColor] {
+        switch shape {
+        case .stack:
+            return [TokenPaneStyle.cacheStackFill, TokenPaneStyle.uncachedColor,
+                    TokenPaneStyle.outputColor]
+        case .request:
+            return [TokenPaneStyle.requestColor]
+        case .pair:
+            return []
         }
-        path.lineWidth = 1.1
-        path.setLineDash([2.4, 2.2], count: 2, phase: 0)
-        TokenPaneStyle.secondaryText.withAlphaComponent(0.5).setStroke()
-        path.stroke()
     }
+
+    /// 附加折线：对比态两条（本周期实线 / 上期虚线，共用同一归一化基准）+ 累计虚线
+    private func lineSeries() -> [ChartSpec.Series] {
+        var series: [ChartSpec.Series] = []
+        if shape == .pair {
+            series.append(ChartSpec.Series(values: barValues, color: lineColor,
+                                           lineWidth: 1.6, centered: true,
+                                           inset: TokenPaneStyle.pairLineInset))
+            series.append(ChartSpec.Series(values: previousValues,
+                                           color: TokenPaneStyle.ghostColor.withAlphaComponent(0.9),
+                                           lineWidth: 1.2, dash: [3, 2.4], centered: true,
+                                           inset: TokenPaneStyle.pairLineInset))
+        }
+        if let cumulativeSeries { series.append(cumulativeSeries) }
+        return series
+    }
+
+    /// 上期序列（与本期等长；缺桶补 0，与改前逐列取值的口径一致）
+    private var previousValues: [Double] {
+        buckets.indices.map { index in
+            index < previous.count ? Double(pairValue(previous[index])) : 0
+        }
+    }
+
+    /// 累计虚线：按自身峰值归一（累计值远大于单桶，共用主轴会被压成贴底一条）
+    private var cumulativeSeries: ChartSpec.Series? {
+        guard showsCumulative, cumulative.count == buckets.count,
+              let peak = cumulative.last, peak > 0 else { return nil }
+        return ChartSpec.Series(values: cumulative,
+                                color: TokenPaneStyle.secondaryText.withAlphaComponent(0.5),
+                                lineWidth: 1.1, dash: [2.4, 2.2], centered: true,
+                                maximum: peak)
+    }
+
+    /// 语义色：柱 / 轨道 / 网格 / 刻度都取 Token 主题令牌，基础层不认识主题
+    private var chartStyle: ChartSpec.Style {
+        ChartSpec.Style(line: lineColor,
+                        grid: showsScale ? TokenPaneStyle.gridLine : nil,
+                        bar: TokenPaneStyle.requestColor,
+                        barCorner: 2,
+                        barTrack: shape == .pair ? nil : TokenPaneStyle.trackColor,
+                        axisText: showsScale ? TokenPaneStyle.tertiaryText : nil,
+                        axisFont: TokenPaneStyle.axisFont)
+    }
+
+    /// 左侧刻度：4 条网格虚线 + 0 / 中值 / 峰值三档（位置与文案口径在 `TokenChartGeometry`）
+    private func axisSpec(scale: Int) -> ChartSpec.Axis {
+        ChartSpec.Axis(gridFractions: TokenChartGeometry.gridFractions,
+                       ticks: TokenChartGeometry.ticks(scale: scale).map {
+                           ChartSpec.Axis.Tick(fraction: $0.fraction, text: $0.text)
+                       },
+                       minimumGutter: TokenBarsView.minScaleGutter)
+    }
+
+    /// 悬停：整列命中后描一道边（柱色不动、不叠色），系统 toolTip 与描边同一列
+    private var hoverSpec: ChartSpec.Hover {
+        ChartSpec.Hover(tooltips: buckets.enumerated().map { index, bucket in
+                            TokenHoverTips.bucketTip(bucket, index: index,
+                                                     count: buckets.count, isHour: isHourBuckets)
+                        },
+                        visual: .outline(TokenPaneStyle.accentText.withAlphaComponent(0.55)),
+                        usesSystemToolTip: true)
+    }
+
+    // MARK: - 归一化与单桶值
 
     /// 单桶绘图值：堆叠态 = 三段之和（total）、请求数态 = 请求数、对比态 = 对比指标
     ///
@@ -272,21 +295,13 @@ final class TokenBarsView: NSView {
         list.reduce(0) { Swift.max($0, pairValue($1)) }
     }
 
-    // MARK: 交互
+    // MARK: - 交互（强制悬停通道）
 
-    override func mouseUp(with event: NSEvent) {
-        guard onSelect != nil, !buckets.isEmpty else { return }
-        let point = convert(event.locationInWindow, from: nil)
-        guard bounds.contains(point) else { return }
-        let plot = plotRect
-        // 点在刻度栏里不算选中某一列（否则会误开最左那格）
-        guard point.x >= plot.minX else { return }
-        let ratio = max(0, min(0.9999, (point.x - plot.minX) / max(1, plot.width)))
-        onSelect?(min(buckets.count - 1, Int(ratio * CGFloat(buckets.count))))
-    }
-
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        if onSelect != nil { addCursorRect(bounds, cursor: .pointingHand) }
+    /// 设悬停列 —— 常规悬停由内核的追踪区自己处理，这里只保留同名写入口
+    func applyHover(_ index: Int?) {
+        let clamped: Int? = index.flatMap { $0 >= 0 && $0 < buckets.count ? $0 : nil }
+        guard clamped != hoveredIndex else { return }
+        hoveredIndex = clamped
+        chart.updateHover(clamped)
     }
 }
