@@ -22,162 +22,96 @@ struct SystemBarSegment: Equatable {
     let color: NSColor
 }
 
-/// 图表绘制共用 — 采样清洗、折线与面积路径、悬停气泡
+/// 图表共用 —— 采样清洗，以及「语义数据 + 主题色 → `ChartSpec`」的翻译
+///
+/// 本文件不拼 `NSBezierPath`：几何全来自 `ChartMath` + `ChartRenderer`，
+/// 视图（经 `ChartView`）与自绘卡片拿的是同一份声明，不会画出两种图。
 enum SystemChartDrawing {
 
     /// 采样窗口（与 1 秒采样 / 60 秒窗口一致）
     static let sampleLimit = 60
+
+    /// 面积图上下内缩 —— 2pt 折线贴边会被裁掉半个像素（改造前 `insetBy(dy: 1)` 同口径）
+    static let areaPlotInset: CGFloat = 1
+
+    /// 负载三线四周内缩（改造前 `insetBy(dx: 1, dy: 1)` 同口径）
+    static let loadPlotInset: CGFloat = 1
 
     /// 清洗采样：只保留最近 `sampleLimit` 个点，非有限值归零
     static func sanitized(_ values: [Double], limit: Int = sampleLimit) -> [Double] {
         values.suffix(max(2, limit)).map { $0.isFinite ? max(0, $0) : 0 }
     }
 
-    /// 折线路径（flipped 坐标系：y 越小越靠上）
-    static func linePath(values: [Double], in rect: NSRect, maximum: Double) -> NSBezierPath {
-        let path = NSBezierPath()
-        path.lineJoinStyle = .round
-        path.lineCapStyle = .round
-        guard values.count >= 2, rect.width > 0, rect.height > 0 else { return path }
-        let step = rect.width / CGFloat(values.count - 1)
-        for (index, value) in values.enumerated() {
-            let ratio = maximum > 0 ? min(1, max(0, value / maximum)) : 0
-            let point = NSPoint(x: rect.minX + CGFloat(index) * step,
-                                y: rect.minY + rect.height * CGFloat(1 - ratio))
-            if index == 0 { path.move(to: point) } else { path.line(to: point) }
-        }
-        return path
+    // MARK: - 声明（语义数据 + 主题色 → ChartSpec）
+
+    /// 迷你折线声明：同族纵向渐变面积 + 折线（空数据时由基础层贴一条轨道线）
+    static func sparklineSpec(values: [Double], lineColor: NSColor,
+                              fixedMaximum: Double?, fillsArea: Bool,
+                              trackColor: NSColor) -> ChartSpec {
+        var spec = ChartSpec(kind: .sparkline,
+                             values: values,
+                             maximum: fixedMaximum,
+                             style: .init(line: lineColor,
+                                          fill: fillsArea ? lineColor : nil,
+                                          track: trackColor,
+                                          lineWidth: 1.5,
+                                          plotInset: 1))
+        spec.sampleLimit = sampleLimit
+        return spec
     }
 
-    /// 面积路径（折线 + 底边闭合）
-    static func areaPath(values: [Double], in rect: NSRect, maximum: Double) -> NSBezierPath {
-        let path = NSBezierPath()
-        guard values.count >= 2, rect.width > 0, rect.height > 0 else { return path }
-        let step = rect.width / CGFloat(values.count - 1)
-        path.move(to: NSPoint(x: rect.minX, y: rect.maxY))
-        for (index, value) in values.enumerated() {
-            let ratio = maximum > 0 ? min(1, max(0, value / maximum)) : 0
-            path.line(to: NSPoint(x: rect.minX + CGFloat(index) * step,
-                                  y: rect.minY + rect.height * CGFloat(1 - ratio)))
-        }
-        path.line(to: NSPoint(x: rect.maxX, y: rect.maxY))
-        path.close()
-        return path
-    }
-
-    /// 叠加带路径 — 下沿 `lower`、上沿 `upper` 闭合成带（CPU 用户态面积之上的系统态带）
+    /// 面积图声明：叠加模式纵轴固定 0…1（带厚 = 真实占比），单序列自适应取峰值保形状
     ///
-    /// 两条序列必须同长：调用方负责对齐（长度不等时退化为单序列绘制，避免错位成假曲线）。
-    static func bandPath(lower: [Double], upper: [Double], in rect: NSRect, maximum: Double) -> NSBezierPath {
-        let path = NSBezierPath()
-        guard lower.count >= 2, lower.count == upper.count, rect.width > 0, rect.height > 0 else { return path }
-        let step = rect.width / CGFloat(lower.count - 1)
-        func point(index: Int, value: Double) -> NSPoint {
-            let ratio = maximum > 0 ? min(1, max(0, value / maximum)) : 0
-            return NSPoint(x: rect.minX + CGFloat(index) * step,
-                           y: rect.minY + rect.height * CGFloat(1 - ratio))
-        }
-        path.move(to: point(index: 0, value: upper[0]))
-        for index in 1..<upper.count {
-            path.line(to: point(index: index, value: upper[index]))
-        }
-        for index in stride(from: lower.count - 1, through: 0, by: -1) {
-            path.line(to: point(index: index, value: lower[index]))
-        }
-        path.close()
-        return path
+    /// 自适应纵轴会把 2% 的系统态在 20% 总量下画成 10% 画布高（看着占三分之一、卡面却写 15%），
+    /// 图在说谎；百分比与画布高度必须一一对应，故叠加模式钉死 1.0。
+    static func areaSpec(values: [Double], overlayValues: [Double],
+                         lineColor: NSColor, overlayColor: NSColor,
+                         fixedMaximum: Double?, gridColor: NSColor) -> ChartSpec {
+        // 两条序列等长才叠加：长度不等时基础层不画带，宁可少画也不错位成假曲线
+        let isOverlay = !values.isEmpty && overlayValues.count == values.count
+        var spec = ChartSpec(kind: .area,
+                             values: values,
+                             overlayValues: isOverlay ? overlayValues : [],
+                             maximum: fixedMaximum ?? (isOverlay ? 1 : nil),
+                             style: .init(line: lineColor,
+                                          fill: lineColor,
+                                          overlay: isOverlay ? overlayColor : nil,
+                                          grid: gridColor,
+                                          lineWidth: 2))
+        spec.sampleLimit = sampleLimit
+        return spec
     }
 
-    // MARK: 组件共用绘制（AppKit 视图与自绘卡片同源）
-    //
-    // 首屏五卡改成整卡自绘后，图上内容（面积图 / 迷你折线 / 负载三线 / 堆叠条）
-    // 仍必须与二级详情页里的同名视图逐像素一致，因此绘制只留一份：视图与卡片都调这里。
-
-    /// 迷你折线：同族纵向渐变面积 + 折线（无数据时贴一条轨道线，避免整格空白）
-    @MainActor
-    static func drawSparkline(values: [Double], in rect: CGRect, lineColor: NSColor,
-                              fixedMaximum: Double?, fillsArea: Bool, trackColor: NSColor) {
-        guard values.count >= 2 else {
-            trackColor.setFill()
-            CGRect(x: rect.minX, y: rect.maxY - 1, width: rect.width, height: 1).fill()
-            return
-        }
-        let inner = rect.insetBy(dx: 1, dy: 1)
-        let maximum = max(fixedMaximum ?? values.max() ?? 0, 0.000_001)
-        if fillsArea {
-            let area = areaPath(values: values, in: inner, maximum: maximum)
-            SystemPalette.fillVerticalGradient(area, in: inner, color: lineColor)
-        }
-        let line = linePath(values: values, in: inner, maximum: maximum)
-        line.lineWidth = 1.5
-        lineColor.setStroke()
-        line.stroke()
-    }
-
-    /// 面积图：三条参考线 + 同族渐变面积 + 折线；双序列时下层为「总量 − 叠加量」的带
-    @MainActor
-    static func drawAreaChart(values: [Double], overlayValues: [Double], in rect: CGRect,
-                              lineColor: NSColor, overlayColor: NSColor,
-                              fixedMaximum: Double?, gridColor: NSColor) {
-        gridColor.setFill()
-        for fraction: CGFloat in [0.25, 0.5, 0.75] {
-            CGRect(x: rect.minX, y: rect.minY + rect.height * fraction,
-                   width: rect.width, height: 0.5).fill()
-        }
-        guard values.count >= 2 else { return }
-        let inner = rect.insetBy(dx: 0, dy: 1)
-        let isOverlay = overlayValues.count == values.count
-        // 叠加模式纵轴固定 1.0（0…100%），带厚 = 真实占比；单序列自适应取峰值保形状
-        let maximum = fixedMaximum ?? (isOverlay ? 1 : max(values.max() ?? 0, 0.000_001))
-        if isOverlay {
-            let base = zip(values, overlayValues).map { total, overlay in
-                min(max(total, 0), max(0, total - max(overlay, 0)))
-            }
-            SystemPalette.fillVerticalGradient(
-                areaPath(values: base, in: inner, maximum: maximum),
-                in: inner, color: lineColor, topAlpha: 0.30, bottomAlpha: 0.03)
-            overlayColor.setFill()
-            bandPath(lower: base, upper: values, in: inner, maximum: maximum).fill()
-        } else {
-            SystemPalette.fillVerticalGradient(
-                areaPath(values: values, in: inner, maximum: maximum),
-                in: inner, color: lineColor)
-        }
-        let line = linePath(values: values, in: inner, maximum: maximum)
-        line.lineWidth = 2
-        lineColor.setStroke()
-        line.stroke()
-    }
-
-    /// 负载三线：核数参考虚线 + 15m 细虚线 / 5m 中实线 / 1m 粗实线
-    @MainActor
-    static func drawLoadChart(short: [Double], medium: [Double], long: [Double],
-                              coreCount: Int, axisMaximum: Double, in rect: CGRect,
-                              shortColor: NSColor, mediumColor: NSColor, longColor: NSColor,
-                              referenceColor: NSColor, trackColor: NSColor) {
-        guard short.count >= 2 || medium.count >= 2 || long.count >= 2 else {
-            // 无数据：中线一条灰线，避免整格空白被误读成渲染失败
-            trackColor.setFill()
-            CGRect(x: rect.minX, y: rect.midY, width: rect.width, height: 0.5).fill()
-            return
-        }
-        let inner = rect.insetBy(dx: 1, dy: 1)
+    /// 负载三线声明：15m 细虚线 / 5m 中实线 / 1m 粗实线（后者压在最上层）+ 核数参考虚线
+    ///
+    /// 参考虚线借 `axis.gridFractions` 那一条水平网格线（刻度栏宽度恒 0，不占位置）；
+    /// 无数据时把中线画成灰色网格线，避免整格空白被误读成渲染失败。
+    static func loadSpec(short: [Double], medium: [Double], long: [Double],
+                         coreCount: Int, axisMaximum: Double,
+                         shortColor: NSColor, mediumColor: NSColor, longColor: NSColor,
+                         referenceColor: NSColor, trackColor: NSColor) -> ChartSpec {
         let maximum = resolvedLoadMaximum(axisMaximum: axisMaximum,
                                           series: [short, medium, long])
-        if coreCount > 0 {
-            let ratio = min(1, Double(coreCount) / maximum)
-            let y = inner.minY + inner.height * CGFloat(1 - ratio)
-            let reference = NSBezierPath()
-            reference.move(to: CGPoint(x: inner.minX, y: y))
-            reference.line(to: CGPoint(x: inner.maxX, y: y))
-            reference.lineWidth = 1
-            reference.setLineDash([2, 3], count: 2, phase: 0)
-            referenceColor.setStroke()
-            reference.stroke()
-        }
-        drawLoadSeries(long, color: longColor, width: 1, dash: [3, 2], in: inner, maximum: maximum)
-        drawLoadSeries(medium, color: mediumColor, width: 1.3, dash: [], in: inner, maximum: maximum)
-        drawLoadSeries(short, color: shortColor, width: 1.6, dash: [], in: inner, maximum: maximum)
+        let hasData = short.count >= 2 || medium.count >= 2 || long.count >= 2
+        let showsReference = hasData && coreCount > 0
+        let fractions: [CGFloat] = hasData
+            ? (showsReference ? [min(1, CGFloat(Double(coreCount) / maximum))] : [])
+            : [0.5]
+        let grid: NSColor? = hasData ? (showsReference ? referenceColor : nil) : trackColor
+        return ChartSpec(kind: .lines,
+                         values: [],
+                         maximum: maximum,
+                         lines: [
+                            ChartSpec.Series(values: long, color: longColor,
+                                             lineWidth: 1, dash: [3, 2], centered: false),
+                            ChartSpec.Series(values: medium, color: mediumColor,
+                                             lineWidth: 1.3, centered: false),
+                            ChartSpec.Series(values: short, color: shortColor,
+                                             lineWidth: 1.6, centered: false),
+                         ],
+                         axis: ChartSpec.Axis(gridFractions: fractions, ticks: [],
+                                              minimumGutter: 0),
+                         style: .init(line: .clear, grid: grid))
     }
 
     /// 负载纵轴上限：调用方给了就用，没给按三序列峰值兜底（避免 0 除法）
@@ -187,17 +121,90 @@ enum SystemChartDrawing {
         return max(peak, 0.000_001)
     }
 
-    /// 单条负载序列
-    private static func drawLoadSeries(_ series: [Double], color: NSColor, width: CGFloat,
-                                       dash: [CGFloat], in rect: CGRect, maximum: Double) {
-        guard series.count >= 2 else { return }
-        let path = linePath(values: series, in: rect, maximum: maximum)
-        path.lineWidth = width
-        if !dash.isEmpty {
-            path.setLineDash(dash, count: dash.count, phase: 0)
-        }
-        color.setStroke()
-        path.stroke()
+    // MARK: - 绘制（AppKit 视图与自绘卡片同源）
+    //
+    // 首屏五卡改成整卡自绘后，图上内容（面积图 / 迷你折线 / 负载三线）仍必须与
+    // 二级详情页里的同名视图逐像素一致，因此绘制只留一份：都走 `render`。
+
+    /// 迷你折线：同族纵向渐变面积 + 折线（无数据时贴一条轨道线，避免整格空白）
+    @MainActor
+    static func drawSparkline(values: [Double], in rect: CGRect, lineColor: NSColor,
+                              fixedMaximum: Double?, fillsArea: Bool, trackColor: NSColor) {
+        let spec = sparklineSpec(values: values, lineColor: lineColor,
+                                 fixedMaximum: fixedMaximum, fillsArea: fillsArea,
+                                 trackColor: trackColor)
+        render(spec, values: values, overlay: [], in: rect)
+    }
+
+    /// 面积图：三条参考线 + 同族渐变面积 + 折线；双序列时下层为「总量 − 叠加量」的带
+    @MainActor
+    static func drawAreaChart(values: [Double], overlayValues: [Double], in rect: CGRect,
+                              lineColor: NSColor, overlayColor: NSColor,
+                              fixedMaximum: Double?, gridColor: NSColor) {
+        let spec = areaSpec(values: values, overlayValues: overlayValues,
+                            lineColor: lineColor, overlayColor: overlayColor,
+                            fixedMaximum: fixedMaximum, gridColor: gridColor)
+        render(spec, values: values, overlay: overlayValues,
+               in: rect.insetBy(dx: 0, dy: areaPlotInset))
+    }
+
+    /// 负载三线
+    @MainActor
+    static func drawLoadChart(short: [Double], medium: [Double], long: [Double],
+                              coreCount: Int, axisMaximum: Double, in rect: CGRect,
+                              shortColor: NSColor, mediumColor: NSColor, longColor: NSColor,
+                              referenceColor: NSColor, trackColor: NSColor) {
+        let spec = loadSpec(short: short, medium: medium, long: long,
+                            coreCount: coreCount, axisMaximum: axisMaximum,
+                            shortColor: shortColor, mediumColor: mediumColor,
+                            longColor: longColor, referenceColor: referenceColor,
+                            trackColor: trackColor)
+        render(spec, values: [], overlay: [],
+               in: rect.insetBy(dx: loadPlotInset, dy: loadPlotInset))
+    }
+
+    /// 叠加带填充 —— 下沿 `lower`、上沿 `upper` 之间实心填充
+    ///
+    /// 基础层的「带」只有一种表达：面积图的上沿 = 总量、下沿 = 总量 − 叠加值，
+    /// 所以这里把下沿换算成差值，几何仍由 `ChartMath.bandPoints` 统一算。
+    @MainActor
+    static func fillBand(lower: [Double], upper: [Double], in rect: CGRect,
+                         maximum: Double, color: NSColor) {
+        guard lower.count >= 2, lower.count == upper.count else { return }
+        let band = zip(upper, lower).map { max(0, $0 - $1) }
+        var spec = ChartSpec(kind: .area,
+                             values: upper,
+                             overlayValues: band,
+                             maximum: maximum,
+                             style: .init(line: .clear, overlay: color))
+        spec.sampleLimit = max(2, upper.count)
+        render(spec, values: upper, overlay: band, in: rect)
+    }
+
+    /// 单条折线（落点按时间轴均分，不按列中心）
+    @MainActor
+    static func strokeLine(values: [Double], in rect: CGRect, maximum: Double,
+                           color: NSColor, width: CGFloat) {
+        guard values.count >= 2 else { return }
+        var spec = ChartSpec(kind: .lines,
+                             values: [],
+                             maximum: maximum,
+                             lines: [ChartSpec.Series(values: values, color: color,
+                                                      lineWidth: width, centered: false)],
+                             style: .init(line: color))
+        spec.sampleLimit = max(2, values.count)
+        render(spec, values: [], overlay: [], in: rect)
+    }
+
+    /// 唯一绘制出口：清洗采样后交给 `ChartRenderer`（视图与卡片共用这一条路径）
+    @MainActor
+    private static func render(_ spec: ChartSpec, values: [Double],
+                               overlay: [Double], in rect: CGRect) {
+        guard rect.width > 0, rect.height > 0 else { return }
+        ChartRenderer.draw(spec: spec,
+                           values: ChartMath.sanitized(values, limit: spec.sampleLimit),
+                           overlay: ChartMath.sanitized(overlay, limit: spec.sampleLimit),
+                           in: rect, gutter: 0, hoveredIndex: nil)
     }
 
     /// 堆叠条：轨道底 + 按 total 归一的各段（段间留缝）+ 压力态内描边

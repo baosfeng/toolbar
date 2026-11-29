@@ -45,18 +45,16 @@ final class SystemStackedAreaChartView: NSView {
         let top = zip(middle, compressed).map { min(1, $0.0 + $0.1) }
         let zeros = [Double](repeating: 0, count: count)
 
-        func fill(lower: [Double], upper: [Double], color: NSColor) {
-            color.setFill()
-            SystemChartDrawing.bandPath(lower: lower, upper: upper, in: rect, maximum: 1).fill()
-        }
-        fill(lower: zeros, upper: bottom, color: SystemPalette.memoryWired)
-        fill(lower: bottom, upper: middle, color: SystemPalette.memoryActive)
-        fill(lower: middle, upper: top, color: SystemPalette.memoryCompressed)
-
-        let line = SystemChartDrawing.linePath(values: top, in: rect, maximum: 1)
-        line.lineWidth = 1
-        SystemPalette.memoryWired.setStroke()
-        line.stroke()
+        // 三段自下而上填充 + 顶沿一条折线：绘制走 SystemChartDrawing 的统一实现
+        // （自绘首屏卡片用的是同一份声明，改造前这里的 bandPath / linePath 是第二套几何）
+        SystemChartDrawing.fillBand(lower: zeros, upper: bottom, in: rect,
+                                    maximum: 1, color: SystemPalette.memoryWired)
+        SystemChartDrawing.fillBand(lower: bottom, upper: middle, in: rect,
+                                    maximum: 1, color: SystemPalette.memoryActive)
+        SystemChartDrawing.fillBand(lower: middle, upper: top, in: rect,
+                                    maximum: 1, color: SystemPalette.memoryCompressed)
+        SystemChartDrawing.strokeLine(values: top, in: rect, maximum: 1,
+                                      color: SystemPalette.memoryWired, width: 1)
     }
 
     /// 只在真的变化时重绘（避免 5 秒刷新里三组序列重复置 needsDisplay）

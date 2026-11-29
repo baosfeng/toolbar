@@ -111,6 +111,7 @@ final class SystemCPUCardView: SystemCardView {
                                y: rect.minY,
                                width: max(rect.maxX - chartX, 0),
                                height: rect.height)
+        // 与二级详情页的 SystemAreaChartView 同一条绘制路径（ChartSpec → ChartRenderer）
         SystemChartDrawing.drawAreaChart(values: totalValues,
                                          overlayValues: systemValues,
                                          in: chartRect,
