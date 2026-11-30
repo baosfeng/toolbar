@@ -83,6 +83,30 @@ public enum PanelRefreshPolicy {
     /// 系统页视图刷新间隔（秒）：与网络页中频刷新同一档
     public static let systemRefreshInterval: TimeInterval = 5.0
 
+    /// 采样事件驱动的「首屏补齐」判据 —— 系统页第一次拿到关键数据时立刻渲染一帧
+    ///
+    /// 背景：采样是异步的。面板打开时先发起 poll()、紧接着就渲染，此刻快照还是上一帧
+    /// （冷启动时干脆没有），CPU / GPU 必然显示「—」，要等 5 秒闸门才出数字。
+    /// 5 秒闸门本身不能取消（面板每拍都重排五卡不划算），但「从没有数据变成有数据」
+    /// 这一跳必须立刻可见，否则用户看到的就是「系统面板有时一片 —」。
+    ///
+    /// - Parameters:
+    ///   - panelVisible: 面板是否展开（收起时没有观众，等下次打开补）
+    ///   - hasPrimaryData: 本次快照是否已有关键数据（CPU 或 GPU）
+    ///   - lastRenderHadPrimaryData: 上一次渲染时是否已有关键数据
+    ///   - isSlowSampleArrival: 本次是不是慢节拍（5 秒档）的那一帧
+    ///
+    /// 慢节拍那一帧要**无条件补渲染一次**：压力卡的进程榜、端到端的电池 / Wi‑Fi / 温度
+    /// 都来自慢节拍，它们比 CPU 更晚到位（进程 CPU% 还要一个差分基线，实际要第二帧慢采）。
+    /// 只看「CPU 是否从无到有」会让「CPU 已亮、进程榜还空着」持续到下一个 5 秒闸门。
+    public static func shouldFillSystemFirstFrame(panelVisible: Bool,
+                                                  hasPrimaryData: Bool,
+                                                  lastRenderHadPrimaryData: Bool,
+                                                  isSlowSampleArrival: Bool = false) -> Bool {
+        guard panelVisible else { return false }
+        return isSlowSampleArrival || (hasPrimaryData && !lastRenderHadPrimaryData)
+    }
+
     public static func plan(_ input: PanelRefreshInput) -> PanelRefreshPlan {
         let profile = RenderTierLogic.profile(for: input.tier)
         // 省电档收起时连额度也不拉，换取真正的空闲（BillingMonitor 内部另有 60 秒节流与锁屏暂停）

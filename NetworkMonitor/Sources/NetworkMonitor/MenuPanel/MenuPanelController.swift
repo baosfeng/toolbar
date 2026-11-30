@@ -69,6 +69,9 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
     var systemHistory = SystemMetricsHistory()
     /// 上次系统页视图刷新时间（扩展里读写，故为 internal）
     var lastSystemRefresh: Date = .distantPast
+    /// 上一次渲染系统页时是否已有关键数据（CPU / GPU）— 首屏补齐判据的输入
+    // 放宽为 internal：系统页刷新扩展（+SystemMetrics）读写
+    var lastSystemRenderHadData = false
     let storage: any KeyValueStorage
     let logger: LoggingService
     /// 开机自启动开关（与设置页共用同一份 SMAppService 逻辑）
@@ -153,6 +156,8 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
     // 放宽为 internal：外观绑定扩展（+Appearance）要注册 / 移除
     nonisolated(unsafe) var appearanceObserver: NSObjectProtocol?
     nonisolated(unsafe) var renderTierObserver: NSObjectProtocol?
+    // 放宽为 internal：系统指标新样本回调（+DataSources）注册 / 移除
+    nonisolated(unsafe) var systemMetricsObserver: NSObjectProtocol?
 
     // MARK: - 初始化
 
@@ -190,6 +195,7 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
         wirePaneActions()
         bindBilling()
         bindHarnessUsage()
+        bindSystemMetrics()
         bindNumberUnitStyle()
         bindAppearance()
         applyRenderTier(AppearancePreferences(storage: storage).renderTier)
@@ -207,6 +213,9 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
         }
         if let renderTierObserver {
             NotificationCenter.default.removeObserver(renderTierObserver)
+        }
+        if let systemMetricsObserver {
+            NotificationCenter.default.removeObserver(systemMetricsObserver)
         }
     }
 

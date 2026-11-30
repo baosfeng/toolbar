@@ -232,6 +232,9 @@ public final class SystemMonitor: @preconcurrency SystemMonitoringService {
                 self.lastSlowSampleDate = nextSlowDate
                 self.hasGPUBaseline = true
                 self.report(failures: failures, issues: issues)
+                // 采集是异步的：通知面板「新样本已就位」，让它立刻重渲染一帧。
+                // 没有这条时面板只能在 5 秒闸门上等下一次渲染，刚打开会先看到一屏「—」。
+                AppEvents.postSystemMetricsChanged(isSlowSample: runsSlowSample)
             }
         }
     }

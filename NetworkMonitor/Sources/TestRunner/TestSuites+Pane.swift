@@ -41,6 +41,8 @@ func runPaneSuites() {
     runRenderTierGateTests()
     // 面板 tick 的三层判定（额度 / 可见层 / 中频）与 5 秒系统页闸门
     runPanelRefreshPolicyTests()
+    // 系统页首屏补齐：采样事件到达且上次渲染还是空时立刻补一帧（否则要等 5 秒）
+    runSystemFirstFrameFillTests()
     // 高度重算的两道闸门（签名 / 三档节流 / force 穿透）
     runPanelContentSizingTests()
     runPanelAnchorTests()  // 面板锚点贴状态项中心（beak 恒在窗口中心），不随按钮宽度漂移

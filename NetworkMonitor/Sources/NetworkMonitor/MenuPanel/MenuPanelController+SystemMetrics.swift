@@ -31,6 +31,8 @@ extension MenuPanelController {
     /// 历史按序列压缩：某一帧缺该项（如首帧 CPU 为 nil）就跳过该点，不影响其余序列。
     func renderSystem() {
         let snapshot = systemMonitor?.snapshot
+        // 首屏补齐判据的输入：本帧是否已有关键数据（CPU / GPU 任一）
+        lastSystemRenderHadData = snapshot.map { $0.cpu != nil || $0.gpu != nil } ?? false
         content.updateSystem(snapshot, notifySize: popover.isShown)
         // 网络页的 Wi-Fi 链路条与系统页同源：同一份快照、同一 5 秒节拍，
         // 不另起采样器（否则两处 RSSI 会各读各的）

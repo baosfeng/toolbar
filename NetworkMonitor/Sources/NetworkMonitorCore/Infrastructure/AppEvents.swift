@@ -25,6 +25,24 @@ public enum AppEvents {
         NotificationCenter.default.post(name: harnessUsageChanged, object: nil)
     }
 
+    /// 系统指标新样本已回写（CPU / GPU / 内存 / 磁盘 / 慢节拍采集完成）
+    ///
+    /// 采样是异步的：面板发 poll() 之后快照要等后台采集完成才更新，
+    /// 只靠 5 秒闸门拉取会出现「刚打开系统页全是 —、1~5 秒后才出数字」。
+    /// 订阅方（菜单面板）据此在面板可见且停在系统页时立刻重渲染一帧。
+    public static let systemMetricsChanged = Notification.Name("AppEvents.systemMetricsChanged")
+
+    /// 系统指标事件里「本帧是否慢节拍」的 userInfo 键
+    public static let systemMetricsSlowSampleKey = "isSlowSample"
+
+    /// 发布系统指标新样本（采样服务在回写快照之后调用，主线程）
+    ///
+    /// - Parameter isSlowSample: 本帧是否顺带跑了 5 秒档（进程榜 / 电池 / Wi‑Fi / 温度）
+    public static func postSystemMetricsChanged(isSlowSample: Bool) {
+        NotificationCenter.default.post(name: systemMetricsChanged, object: nil,
+                                        userInfo: [systemMetricsSlowSampleKey: isSlowSample])
+    }
+
     /// 数值单位风格已变化（设置页「数值单位」切换）— 订阅方应重渲染面板数值
     public static let numberUnitStyleChanged = Notification.Name("AppEvents.numberUnitStyleChanged")
 

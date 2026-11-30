@@ -33,6 +33,30 @@ extension MenuPanelController {
         }
     }
 
+    /// 系统指标新样本回调：采样是异步的，面板发 poll() 时快照还没回写
+    ///
+    /// 没有这条时「打开面板 → 立即渲染」拿到的是上一帧（冷启动时就是全「—」），
+    /// 要等 5 秒闸门才出数字，看起来就是「系统面板有时候是空的」。
+    /// 只在面板可见时重渲染：收起时没有观众，下次展开走 refreshAll 会补一帧。
+    func bindSystemMetrics() {
+        guard systemMonitor != nil else { return }
+        systemMetricsObserver = NotificationCenter.default.addObserver(
+            forName: AppEvents.systemMetricsChanged, object: nil, queue: .main
+        ) { [weak self] notification in
+            let isSlowSample = notification.userInfo?[AppEvents.systemMetricsSlowSampleKey] as? Bool ?? false
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let snapshot = self.systemMonitor?.snapshot
+                guard PanelRefreshPolicy.shouldFillSystemFirstFrame(
+                    panelVisible: self.popover.isShown,
+                    hasPrimaryData: snapshot?.cpu != nil || snapshot?.gpu != nil,
+                    lastRenderHadPrimaryData: self.lastSystemRenderHadData,
+                    isSlowSampleArrival: isSlowSample) else { return }
+                self.refreshSystem()
+            }
+        }
+    }
+
     /// 数值单位切档回调：设置页写成偏好后发事件，这里立刻用当前快照重渲染两页数值
     ///
     /// 只重渲染、不重查：单位只是写法变化，Token 与额度数据都不变；
