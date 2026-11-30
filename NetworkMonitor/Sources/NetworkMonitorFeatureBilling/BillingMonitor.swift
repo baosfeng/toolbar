@@ -188,9 +188,19 @@ public final class BillingMonitor {
     // MARK: - 凭据
 
     /// 保存指定 provider 的凭据并立即刷新（空串等同于清除）
+    ///
+    /// **写入不以「当前有状态」为前提**：`states` 只装已启用的实例（默认全关），
+    /// 「先填凭据、再开开关」是正常顺序，此时该实例在 `states` 里还没有条目。
+    /// 旧写法把写入放在 `states` 命中之后，未启用实例填的凭据会被静默丢弃，
+    /// 表现为「Key 填了、行内仍显示未配置、开关还是灰的」。
     public func saveCredential(_ key: String, providerID: String) {
-        guard let index = states.firstIndex(where: { $0.descriptor.id == providerID }) else { return }
         credentialStore.setCredential(key, for: providerID)
+        guard let index = states.firstIndex(where: { $0.descriptor.id == providerID }) else {
+            lastAttempts[providerID] = nil
+            retryNotBefore = nil
+            emit()
+            return
+        }
         let configured = credentialStore.credential(for: providerID) != nil
         states[index].isConfigured = configured
         states[index].errorMessage = nil
@@ -206,9 +216,18 @@ public final class BillingMonitor {
     }
 
     /// 清除指定 provider 的凭据（回到未配置态，不发请求）
+    ///
+    /// 与 `saveCredential` 同一条口径：先落存储，再看有没有状态条目。
+    /// 停用中的实例同样要能被清除，否则界面上点了「清除」而密文还留在盘上。
     public func clearCredential(providerID: String) {
-        guard let index = states.firstIndex(where: { $0.descriptor.id == providerID }) else { return }
         credentialStore.setCredential(nil, for: providerID)
+        guard let index = states.firstIndex(where: { $0.descriptor.id == providerID }) else {
+            lastAttempts[providerID] = nil
+            _ = nextGeneration(for: providerID)
+            logger.info("已清除计费凭据：\(providerID)")
+            emit()
+            return
+        }
         states[index].isConfigured = false
         states[index].balance = nil
         states[index].usage = nil

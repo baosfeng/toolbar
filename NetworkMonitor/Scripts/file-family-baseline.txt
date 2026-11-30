@@ -1,3 +1,4 @@
+CLI/OffscreenPageRenderer 409 3
 Clipboard/ClipboardCardFlowView 513 5
 Clipboard/ClipboardCardView 841 6
 Clipboard/ClipboardPanelController 678 8
@@ -8,7 +9,7 @@ Harness/HarnessMultiSourceScanner 338 2
 Harness/HarnessUsageService 377 2
 MenuPanel/BillingDetailPaneView 319 2
 MenuPanel/MenuPanelController 916 7
-MenuPanel/MenuPanelView 795 6
+MenuPanel/MenuPanelView 741 6
 MenuPanel/NetworkPaneView 653 3
 MenuPanel/SystemDetailPaneView 852 6
 MenuPanel/SystemPaneView 639 4
@@ -19,7 +20,7 @@ NetworkMonitor/AppAssemblyStages 359 3
 NetworkMonitor/AppCoordinator 826 10
 NetworkMonitor/MenuBarManager 509 5
 NetworkMonitorCore/DatabaseManager 766 6
-NetworkMonitorFeatureBilling/BillingMonitor 596 5
+NetworkMonitorFeatureBilling/BillingMonitor 615 5
 NetworkMonitorFeatureClipboard/PasteboardWatcher 466 3
 NetworkMonitorFeatureSmoothScroll/ScrollSmoothingEngine 507 3
 NetworkMonitorFeatureSystemMetrics/SystemMonitor 401 2
@@ -35,10 +36,10 @@ Settings/SettingsProviderRowView 528 2
 Settings/SettingsProvidersPane 456 4
 Settings/SettingsTokenPane 308 2
 Settings/SettingsTransferPane 413 3
-Settings/SettingsWindow 476 2
+Settings/SettingsWindow 472 2
 Snip/SnipController 1305 7
 Snip/SnipOverlayView 1357 7
 Snip/SnipToolBarView 449 3
-TestRunner/TestSuites 400 8
+TestRunner/TestSuites 401 8
 Token/TokenDerive 705 4
 Transfer/TransferController 383 2

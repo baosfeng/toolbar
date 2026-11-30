@@ -24,6 +24,7 @@ func runBillingSuites() {
     runBillingFeatureBoundaryTests()
     runBillingInstanceTests()
     runBillingProviderPreferenceTests()
+    runBillingCredentialWriteOrderTests()
     runProviderRowStatusAndWindowInventoryTests()
     runBillingRecoveredWindowTests()
     runBillingAlertTests()
