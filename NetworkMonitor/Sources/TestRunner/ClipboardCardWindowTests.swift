@@ -63,4 +63,7 @@ func runClipboardCardWindowTests() {
     assertEqual(unreachable.isEmpty, true, "420…0 反向逐个上移都能落进窗口")
 
     print("✅ Clipboard 卡片流窗口 works")
+
+    // 滚轮折算与窗口滑动同属「卡片行导航」，挂同一个入口，登记表不必为此增行
+    runClipboardCardScrollMathTests()
 }

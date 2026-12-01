@@ -24,6 +24,18 @@ final class ClipboardCardFlowContainer: NSView {
 
     override var isFlipped: Bool { true }
 
+    /// 滚轮转发出口 —— 由卡片流接线（见 ClipboardCardFlowView+ScrollFollow）
+    ///
+    /// 为什么容器也要接：滚轮事件只投给光标下的视图，卡片位置的空隙落在这个容器上；
+    /// 若放它往上冒，下一个收到事件的会是内层 NSScrollView，它会按「没有纵向余量」把事件吃掉，
+    /// 表现为「鼠标在卡片行上怎么滚都不动」。
+    var onScrollWheel: ((NSEvent) -> Void)?
+
+    override func scrollWheel(with event: NSEvent) {
+        guard let onScrollWheel else { return super.scrollWheel(with: event) }
+        onScrollWheel(event)
+    }
+
     /// 卡片投影参数（与改造前底色视图图层上的 CALayer 阴影同源：radius 6 / opacity 0.12 / 向下 1pt）
     ///
     /// 换算口径在 `DrawnCardShadow` 里：CGContext 的 blur 是模糊核尺度（= shadowRadius × 2 才等于可见扩散跨度）、

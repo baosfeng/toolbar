@@ -179,8 +179,10 @@ final class ClipboardShortcutHelpOverlay: NSView {
     private static let hudSecondary = NSColor.white.withAlphaComponent(0.68)
     /// 卡片最大宽度（两列各 184 + 列间距 16 + 左右留白）
     private static let maxCardWidth: CGFloat = 420
-    /// 卡片目标高度（标题 + 10 行键位；19 条键位两列各 10 行）
-    private static let cardHeight: CGFloat = 268
+    /// 卡片目标高度（标题 + 11 行键位，行距 3pt）
+    ///
+    /// 键位表 21 条时两列各 11 行：268 只够 10 行，最后一行会被卡片下沿裁掉半截。
+    private static let cardHeight: CGFloat = 285
     /// 卡片与遮罩边缘的最小留白（面板最窄 420pt 时两列仍不压字）
     private static let cardInset: CGFloat = 10
     /// 单列宽度：键帽 60 + 间距 8 + 文案 116

@@ -18,11 +18,16 @@ extension ClipboardCardFlowView {
         scrollView.documentView = cardsContainer
         scrollView.scrollerStyle = .overlay
         scrollView.hasHorizontalScroller = false
+        scrollView.hasVerticalScroller = false
         scrollView.drawsBackground = false
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
+        // 卡片行只有一条横向内容：纵向弹性滚动关掉，免得竖向拖拽时整行被拉出画面再弹回
+        scrollView.verticalScrollElasticity = .none
+        scrollView.horizontalScrollElasticity = .automatic
         addSubview(scrollView)
         observeHorizontalScroll()
+        wireScrollWheelToCardFlow()
 
         emptyView.isHidden = false
         cardsContainer.addSubview(emptyView)
@@ -48,9 +53,11 @@ extension ClipboardCardFlowView {
     /// 滚动后仍然是空白）。选中项的可见性由方向键 / 点击 / 打开面板这些主动路径保证。
     func followVisibleRange() {
         guard !items.isEmpty, !isPlayingRemoval else { return }
-        let span = cardSize.width + Self.spacing
-        let offsetX = scrollView.contentView.bounds.minX
-        let firstVisible = Int(floor(max(0, offsetX - Self.insetX) / span))
+        let firstVisible = ClipboardCardScrollMath.firstVisibleIndex(
+            offsetX: scrollView.contentView.bounds.minX,
+            insetX: Self.insetX,
+            cardWidth: cardSize.width,
+            spacing: Self.spacing)
         let capacity = min(ClipboardCardWindowPolicy.windowSize, items.count)
         let maxStart = max(0, items.count - capacity)
         let start = min(max(0, firstVisible - 1), maxStart)
@@ -58,23 +65,5 @@ extension ClipboardCardFlowView {
         setWindowStart(start)
         syncCards()
         needsLayout = true
-    }
-
-    // MARK: 滚轮 → 横向位移
-
-    /// 没有常驻滚动条时，纵向滚轮 / 触控板上下滑折算成「横向翻卡片」；
-    /// 横向手势与没有溢出可滚时原样交给 NSScrollView（免得同一段位移算两遍）
-    override func scrollWheel(with event: NSEvent) {
-        let dy = event.scrollingDeltaY
-        let clip = scrollView.contentView
-        let maxX = max(0, cardsContainer.frame.width - clip.bounds.width)
-        guard abs(event.scrollingDeltaX) < abs(dy), dy != 0, maxX > 0 else {
-            return super.scrollWheel(with: event)
-        }
-        // 精确设备（触控板）的 delta 已是点；传统滚轮一格约 1 行，乘 10 才有手感
-        var origin = clip.bounds.origin
-        origin.x = min(max(0, origin.x - (event.hasPreciseScrollingDeltas ? dy : dy * 10)), maxX)
-        clip.scroll(to: origin)
-        scrollView.reflectScrolledClipView(clip)
     }
 }

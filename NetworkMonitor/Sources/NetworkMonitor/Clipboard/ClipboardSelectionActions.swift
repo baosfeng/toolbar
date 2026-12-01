@@ -41,6 +41,21 @@ extension ClipboardPanelController {
         clearDeleteConfirmHint()
     }
 
+    /// 方向键移动：无选中时向前落第一条、向后落最后一条；移动即把多选收回单条
+    ///
+    /// 两端停住、不环绕（口径见 `ClipboardSelectionStep`）：改造前末条再按 → 会跳回第 0 条，
+    /// 用户以为自己还在往下翻，实际已经绕到列表另一头。停住时给一句提示，
+    /// 「到头的按键没反应」与「按键丢了」才分得开。
+    func moveSelection(_ delta: Int) {
+        guard !filteredItems.isEmpty else { return }
+        guard let next = ClipboardSelectionStep.next(from: selectedIndex, delta: delta,
+                                                     count: filteredItems.count) else {
+            content.showHint(delta > 0 ? "已到最后一条" : "已到第一条")
+            return
+        }
+        selectSingle(at: next)   // 方向键把多选收回单条：焦点移动即唯一落点
+    }
+
     /// ⌘A：全选当前过滤后的可见条目
     func selectAllVisible() {
         guard !filteredItems.isEmpty else { return }

@@ -92,4 +92,7 @@ func runClipboardSelectionTests() {
     assertEqual(model.focusedID, b, "焦点落到目标条目")
 
     print("✅ Clipboard 多选变换 works")
+
+    // 方向键步进与选中变换同属「焦点移动」，挂同一个入口，登记表不必为此增行
+    runClipboardSelectionStepTests()
 }

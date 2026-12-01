@@ -33,7 +33,7 @@ func runClipboardSuites() {
     runClipboardImagePolicyTests()
     runClipboardImageCandidateSelectionTests()  // 采集候选选择：超限不再静默丢弃（改占位）
     runClipboardImageStoreTests()
-    runClipboardCardWindowTests()  // 卡片流滑动窗口（内存削减口径）
+    runClipboardCardWindowTests()  // 卡片流滑动窗口（内存削减口径）+ 滚轮折横向位移 / 到顶夹紧
     runClipboardSelectionTests()  // 卡片多选变换（单击 / ⌘ / ⇧ / ⌘A / 清空）
     runClipboardDragPayloadTests()  // 卡片拖拽到其他 App 的载荷构造（阈值 / 文本 / 图片 / 文件 / 多选）
     runClipboardBatchDeleteTests()  // 多选批量删除的存储口径（命中 / 忽略缺失 / 空集合 / 幂等）

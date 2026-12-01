@@ -48,7 +48,7 @@ final class ClipboardCardFlowView: NSView {
     nonisolated(unsafe) var onScreenObserver: NSObjectProtocol?
 
     // 放宽为 internal：滚动跟随扩展（+ScrollFollow）要挂 bounds 观察者
-    let scrollView = NSScrollView()
+    let scrollView = ClipboardCardScrollView()
     /// 放宽为 internal：滚轮折算（+ScrollFollow）要读文档宽度判断有没有可滚的余量
     let cardsContainer = ClipboardCardFlowContainer()
     /// 放宽为 internal：滚动容器构建（+ScrollFollow）要把空态挂进卡片容器
@@ -210,6 +210,7 @@ final class ClipboardCardFlowView: NSView {
             self.onActivate?(self.windowStart + index)
         }
         card.onShadowStateChange = { [weak self] in self?.refreshShadows() }
+        // 卡片不重写 scrollWheel：默认实现沿响应链冒到容器，容器再转回卡片流（见 ClipboardCardScrollWheel）
         attachDragProvider(to: card)
         cardsContainer.addSubview(card)
         return card

@@ -134,7 +134,7 @@ enum ClipboardShortcutHelp {
     /// 浮层标题（同时用作悬浮层的无障碍标签）
     static let title = "快捷键帮助"
 
-    /// 全部键位（19 条，浮层按两列 × 10 行排布）
+    /// 全部键位（21 条，浮层按两列 × 11 行排布）
     static let entries: [Entry] = [
         Entry(keys: "⌘1–9", action: "快速粘贴第 N 条"),
         Entry(keys: "⌘F", action: "聚焦搜索框"),
@@ -153,6 +153,8 @@ enum ClipboardShortcutHelp {
         Entry(keys: "⌘⇧⌫", action: "清空全部"),
         Entry(keys: "Esc", action: "取消多选 / 收起面板"),
         Entry(keys: "← →", action: "切换条目"),
+        Entry(keys: "⌘←", action: "上一条"),
+        Entry(keys: "⌘→", action: "下一条"),
         Entry(keys: "⌘,", action: "打开剪贴板设置"),
         Entry(keys: ClipboardPauseLogic.toggleKeyHint, action: "暂停 / 恢复采集"),
     ]

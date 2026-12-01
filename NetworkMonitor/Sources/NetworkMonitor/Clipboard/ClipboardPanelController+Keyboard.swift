@@ -59,16 +59,6 @@ extension ClipboardPanelController {
         return true
     }
 
-    /// 方向键移动：无选中时向前落第一条、向后落最后一条；移动即把多选收回单条
-    func moveSelection(_ delta: Int) {
-        guard !filteredItems.isEmpty else { return }
-        let base = selectedIndex < 0 ? (delta > 0 ? -1 : 0) : selectedIndex
-        var next = base + delta
-        if next < 0 { next = filteredItems.count - 1 }
-        if next >= filteredItems.count { next = 0 }
-        selectSingle(at: next)   // 方向键把多选收回单条：焦点移动即唯一落点
-    }
-
     /// 类型芯片循环：Tab 正向 / ⇧Tab 反向（口径见 ClipboardFilterCycle，来源 / 日期芯片不动）
     func cycleFilter(reverse: Bool) {
         content.setFilterTokens(ClipboardFilterCycle.next(after: content.filterTokens, reverse: reverse))
