@@ -56,6 +56,7 @@ nmcli find <app> [--role R] [--title T] [--desc D] [--value V] [--index N]
 nmcli click <app> [--role R] [--title T] [--desc D] [--index N]
 nmcli click-at <x> <y>                              裸坐标点击
 nmcli hover <x> <y> [--hold 450]                    移动光标并保持 N 毫秒
+nmcli scroll <x> <y> [--dy 40] [--dx 0] [--ticks 8] 在坐标处合成滚轮（验收滚动手感）
 nmcli type <text>                                   键入文本
 nmcli key <combo> [--app <app>]                     如 cmd+w / esc / enter / opt+cmd+v
 nmcli shot --out <file> [--window <id>] [--rect x,y,w,h] [--app <app> --layer N]
@@ -110,7 +111,7 @@ nmcli run 'set out=/tmp/nmcli-run; wait 200; click 一览 --role AXMenuBarItem -
 - 断言三种：`assert window <app> --layer 25 [--gone]`、`assert element <app> --role … --title …`、
   `assert pixels <a.png> vs <b.png> --max-diff 0.01`；
 - 每步打印 `[n] step -> ok/fail (耗时)`，**失败即停**，任一失败整体 exit 1；
-- 可被 `run` 调用的步骤：`set / wait / wait-window / assert / click / click-at / hover / type / key / shot / at / find / menubar / windows / apps`。
+- 可被 `run` 调用的步骤：`set / wait / wait-window / assert / click / click-at / hover / scroll / type / key / shot / at / find / menubar / windows / apps`。
 
 ## 已知坑（都是实测踩出来的）
 
@@ -123,6 +124,7 @@ nmcli run 'set out=/tmp/nmcli-run; wait 200; click 一览 --role AXMenuBarItem -
 | 刚打开面板就截图，图里半张面板 | 开合动画中间态（254×243 → 346×331） | 等「可见性不变 + 尺寸连续两次一致」再动 |
 | `nmcli key` 按了没反应 | 合成键盘只送给前台进程 | 加 `--app 一览`（先激活再按）；或用 `click` 走 AXPress |
 | AX 里找不到面板内容 | 面板 `NSPanel` 不在 `AXWindows` 里，从 app 根不可达 | nmcli 内部在面板 bounds 上做命中测试再沿父链爬到 `AXPopover`，作为额外根遍历 |
+| `nmcli scroll` 没反应 | 合成滚轮缺任一项都不进 AppKit 分发链路：① 不设 `location` 就落在 (0,0)；② 只有 `isContinuous` 而没有 phase 序列（began/changed/ended）会被当成孤立滚动丢掉；③ `postToPid` 送不到滚轮链路 | 三项都已固化在 `Actions.scroll`；验收判据是滚前滚后两次截图做像素差（AX 层看不到 NSScrollView 偏移） |
 
 ## 平台与能力限制
 

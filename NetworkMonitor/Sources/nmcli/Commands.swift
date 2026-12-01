@@ -113,6 +113,19 @@ enum Commands {
         Out.line("hovered \(Format.point(point)) hold=\(hold)ms")
     }
 
+    /// 在某坐标滚轮（默认纵向 40pt 一次、连发 8 次）
+    ///
+    /// 验收「鼠标能不能滚动」时只能靠它：AX 层看不见 NSScrollView 的滚动偏移，
+    /// 也就无法断言「滚了没动」，只能截图对比滚动前后的卡片位置。
+    static func scroll(_ args: Args) throws {
+        let point = try parsePoint(args)
+        let deltaY = try args.int("dy") ?? 40
+        let deltaX = try args.int("dx") ?? 0
+        let ticks = try args.int("ticks") ?? 8
+        Actions.scroll(at: point, deltaX: deltaX, deltaY: deltaY, ticks: ticks)
+        Out.line("scrolled \(Format.point(point)) dx=\(deltaX) dy=\(deltaY) ticks=\(ticks)")
+    }
+
     // MARK: 键盘
 
     static func type(_ args: Args) throws {

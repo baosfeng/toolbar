@@ -13,6 +13,7 @@ nonisolated(unsafe) let handlers: [String: (Args) throws -> Void] = [
     "click": Commands.click,
     "click-at": Commands.clickAt,
     "hover": Commands.hover,
+    "scroll": Commands.scroll,
     "type": Commands.type,
     "key": Commands.key,
     "shot": Commands.shot,
@@ -34,6 +35,8 @@ nmcli — 一览（菜单栏 App）UI 自动化 CLI
   nmcli click <app> [--role R] [--title T] [--desc D] [--index N]
   nmcli click-at <x> <y>                  裸坐标点击
   nmcli hover <x> <y> [--hold 450]        移动光标并保持
+  nmcli scroll <x> <y> [--dy 40] [--dx 0] [--ticks 8]
+                                          在坐标处合成滚轮（精确滚动口径，验收鼠标滚动）
   nmcli type <text>                       键入文本
   nmcli key <combo>                       如 cmd+w / esc / enter
   nmcli shot --out <file> [--window <id>] [--rect x,y,w,h] [--app <app> --layer N]

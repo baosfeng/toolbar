@@ -42,6 +42,47 @@ enum Actions {
         post(.mouseMoved, at: point)
     }
 
+    // MARK: 滚轮
+
+    /// 在某个坐标上滚一次滚轮
+    ///
+    /// 合成口径是实测出来的，三项缺一不可（缺任一项 AppKit 都不投递到目标视图）：
+    /// 1. **location 必须设**：不设时事件落在 (0,0)，命中测试根本碰不到目标窗口；
+    /// 2. **必须带 phase 序列**（began → changed… → ended）：只有 isContinuous 而无 phase 的事件
+    ///    会被 NSScrollView / 手势识别器当成「无来源的孤立滚动」丢掉；
+    /// 3. **走全局 .cghidEventTap**：postToPid 送不到 AppKit 的滚轮分发链路。
+    ///
+    /// 位移按「精确滚动」（point delta）给：机械滚轮的 line delta 会被按行吸附，
+    /// 而面板内的滚动实现都是按点做的（触控板口径）。
+    ///
+    /// - Parameters:
+    ///   - point: 光标位置（先挪过去再滚 —— 滚轮只投给光标下的视图）
+    ///   - deltaX: 横向滚动量（与 NSEvent.scrollingDeltaX 同号）
+    ///   - deltaY: 纵向滚动量
+    ///   - ticks: 连发次数（模拟连续滚动，便于让惯性 / 夹紧逻辑跑到稳态）
+    static func scroll(at point: CGPoint, deltaX: Int, deltaY: Int, ticks: Int) {
+        let source = CGEventSource(stateID: .combinedSessionState)
+        move(to: point)
+        usleep(120_000)
+        let total = max(1, ticks)
+        for index in 0..<total {
+            guard let event = CGEvent(scrollWheelEvent2Source: source, units: .pixel,
+                                      wheelCount: 2, wheel1: Int32(deltaY), wheel2: Int32(deltaX),
+                                      wheel3: 0) else { return }
+            event.location = point
+            // 0 = began / 2 = changed / 4 = ended（macOS 的滚动相位值）
+            let phase = index == 0 ? 1 : (index == total - 1 ? 4 : 2)
+            event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase))
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(deltaY))
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(deltaX))
+            event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1, value: Int64(deltaY) << 16)
+            event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis2, value: Int64(deltaX) << 16)
+            event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            event.post(tap: .cghidEventTap)
+            usleep(30_000)
+        }
+    }
+
     private static func post(_ type: CGEventType, at point: CGPoint) {
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
             .post(tap: .cghidEventTap)

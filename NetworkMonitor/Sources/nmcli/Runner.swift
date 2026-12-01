@@ -56,6 +56,8 @@ struct Runner {
             try Commands.clickAt(args)
         case "hover":
             try Commands.hover(args)
+        case "scroll":
+            try Commands.scroll(args)
         case "type":
             try Commands.type(args)
         case "key":
@@ -73,7 +75,7 @@ struct Runner {
         case "apps":
             try Commands.apps(args)
         default:
-            throw CLIError("未知步骤「\(step.command)」（支持 set/wait/wait-window/assert/click/click-at/hover/type/key/shot/at/find/menubar/windows/apps）")
+            throw CLIError("未知步骤「\(step.command)」（支持 set/wait/wait-window/assert/click/click-at/hover/scroll/type/key/shot/at/find/menubar/windows/apps）")
         }
     }
 
