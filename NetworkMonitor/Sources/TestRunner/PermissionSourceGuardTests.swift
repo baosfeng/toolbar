@@ -55,8 +55,8 @@ enum PermissionSourceGuard {
     /// 能就必须转发（PasteStackController.probeAccessibility 就是范本）。
     static let whitelist: [PermissionSourceExemption] = [
         PermissionSourceExemption(
-            path: "NetworkMonitor/Permissions/SystemPermissionCenter.swift",
-            reason: "唯一读取点：五类权限的静默读取与显式请求都在这里，别处一律读它发布的快照"),
+            path: "NetworkMonitor/Permissions/SystemPermissionCenter+Request.swift",
+            reason: "唯一请求点：五类权限的显式请求与深链都在这里（按职责从 SystemPermissionCenter 拆出，撞单文件字节门禁），别处一律读它发布的快照"),
         PermissionSourceExemption(
             path: "NetworkMonitorFeatureClipboard/ClipboardPaster.swift",
             reason: "运行期即时判据：合成 ⌘V 之前必须知道此刻能不能投递事件，"
@@ -338,4 +338,7 @@ func runPermissionSourceGuardTests() {
         print(PermissionSourceGuard.failureMessage(violations))
         exit(1)
     }
+
+    // 同族第二条守卫：除「谁在读」还守「什么顺序」（见 PermissionRequestOrderTests）
+    runPermissionRequestOrderTests()
 }

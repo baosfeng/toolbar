@@ -37,9 +37,19 @@ enum SigningIdentityReader {
             logger.warning("签名身份读取失败：无法取得静态代码对象")
             return nil
         }
-        // 默认 flag 即可拿到完整签名信息（含 cdhash 与证书链）：
-        // SecCSFlags 没有「要 cdhash」这类按需位，按需位是 SecCSFlags 之外的 API 参数
-        guard let info = try? infoDictionary(of: staticCode, flags: []) else {
+        // 必须显式要 signing information —— 这不是「默认就全给」
+        //
+        // 实测（macOS 27，证书签名的 /Applications/一览.app）：
+        //   flags=[]              → 字典里**没有** kSecCodeInfoCertificates，只有 kSecCodeInfoUnique
+        //   flags=signing         → 两条都在（certs=1 / unique=20 字节）
+        // 而下面的判定是「有证书 → certificate，否则 adhoc」。用 flags=[] 时证书永远读不到，
+        // 于是**每一个证书签名的包都被判成 ad-hoc**：启动即记一条「签名身份已变化（adhoc）」，
+        // 并在权限页挂出「本次更新后应用签名已变化，之前的授权需要重新确认」的假警报。
+        // 用户看到的就是「明明没换签名，怎么老让我重新授权」。
+        // Swift 里没有 `.signingInformation` 这个 OptionSet 成员（实测编译不过），
+        // 只能用 C 常量 kSecCSSigningInformation（= 2）包一下。
+        guard let info = try? infoDictionary(of: staticCode,
+                                            flags: SecCSFlags(rawValue: kSecCSSigningInformation)) else {
             logger.warning("签名身份读取失败：签名信息不可读（未签名的二进制）")
             return nil
         }

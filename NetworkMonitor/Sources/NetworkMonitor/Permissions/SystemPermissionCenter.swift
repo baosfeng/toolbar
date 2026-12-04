@@ -28,10 +28,12 @@ final class SystemPermissionCenter {
     /// 签名身份变化提示回调（权限页据此决定提示带显隐；首启动不触发）
     var onSigningNoticeChanged: ((SigningIdentityNotice?) -> Void)?
 
-    private let captureService: any SnipCaptureServicing
-    private let notifications: any NotificationServicing
-    private let launchAtStartup: LaunchAtStartupService
-    private let logger: LoggingService
+    // 以下四个放宽为 internal：`SystemPermissionCenter+Request` 里放请求与深链，
+    // 那些方法要读它们（Swift 的 private 不跨文件），而读 / 判据仍留在本文件。
+    let captureService: any SnipCaptureServicing
+    let notifications: any NotificationServicing
+    let launchAtStartup: LaunchAtStartupService
+    let logger: LoggingService
     /// 上次启动的签名身份（判「是不是升级换身份导致授权失配」的唯一历史来源）
     private let signingHistory: SigningIdentityPreferences
     /// 本次启动读到的签名身份（nil = 读不到，此时不比较、不提示）
@@ -168,45 +170,6 @@ final class SystemPermissionCenter {
         SystemPermissionSnapshot.loginItemState(from: launchAtStartup.registration)
     }
 
-    // MARK: 请求（只在用户显式点击时调用）
-
-    /// 请求某一类权限：**先把用户送到系统设置面板，再让系统登记本应用**
-    ///
-    /// 顺序为什么是「先跳转、后请求」：系统 API 会弹自己的原生提示框，而它一出现就是前台
-    /// 的模态焦点。先请求后跳转时，用户第一眼看到的是那个框（"要不要允许"），面板被顶到
-    /// 后面甚至被跳过 —— 用户口径「点了权限不会自动跳转」就是这个观感。
-    /// 反过来先跳转：面板立刻占住屏幕，系统框随后落在面板之上，用户在同一块区域里
-    /// 既完成勾选又看到系统提示，与 DeepSeek Harness「点授权即送到面板」的口径一致。
-    ///
-    /// 系统 API 本身不做任何等待（实测 AX 0.01s / CGRequest 0.00s 返回），所以它放在
-    /// 下一拍执行不会拖慢跳转；用 `DispatchQueue.main.async` 而不是直接接着调用，
-    /// 是为了让 `NSWorkspace.open` 先把手交给 LaunchServices 再进系统 API。
-    func request(_ kind: SystemPermissionKind) {
-        openSettings(for: kind)
-        logger.info("已请求权限：\(kind.title)（已先跳转系统设置，再发起系统请求）")
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            switch kind {
-            case .accessibility:
-                // prompt: true 弹一次系统提示，同时把本应用登记进该清单
-                _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-            case .screenCapture:
-                // CGRequestScreenCaptureAccess 弹一次提示并让应用出现在「录屏与系统录音」清单；
-                // 首次调用必返回 false，用户勾选后必须重启进程才拿得到屏幕内容
-                self.captureService.requestAuthorization()
-            case .clipboard:
-                // 剪贴板访问行为没有「请求」接口，只能让用户去系统设置改
-                break
-            case .notification:
-                // requestAuthorization 是异步的，结果经 onAuthorizationChanged 回调回到中心
-                self.notifications.requestAuthorization()
-            case .loginItem:
-                // 登录项不在「请求」语义里：注册失败要回滚偏好，见 setLoginItemEnabled
-                self.setLoginItemEnabled(true)
-            }
-            self.refresh()
-        }
-    }
 
     /// 登录项开关（唯一入口：写偏好 + 注册，失败回滚并记下原因）
     ///
@@ -225,35 +188,6 @@ final class SystemPermissionCenter {
         return success ? nil : loginItemRollbackReason
     }
 
-    // MARK: 深链（唯一出口）
-
-    /// 打开「系统设置」里对应的面板 —— 全仓唯一一处 `x-apple.systempreferences:` 字面量
-    ///
-    /// 三类隐私面板接在「隐私与安全性」之后（`?<锚点>`）；
-    /// 通知与登录项是独立的设置扩展面板 id（实测 `/System/Library/ExtensionKit/Extensions/`
-    /// 下的 LoginItems.appex / NotificationsSettings.appex，bundle id 与本表一致）。
-    func openSettings(for kind: SystemPermissionKind) {
-        let scheme = "x-apple.systempreferences:com.apple.preference.security"
-        let urlString = kind.anchorsPrivacyPane
-            ? "\(scheme)?\(kind.settingsAnchor)"
-            : "x-apple.systempreferences:\(kind.settingsAnchor)"
-        guard let url = URL(string: urlString) else {
-            logger.warning("系统设置深链无法构造：\(kind.settingsAnchor)")
-            return
-        }
-        // 返回值必须检查：`open` 返回 false 表示 LaunchServices 拒收这条 URL。
-        // 旧实现把它 @discardableResult 扔掉，于是「点了没反应」在日志里一片空白，
-        // 排查只能靠猜 —— 这是「无法自动跳转」长期定位不到的直接原因。
-        guard NSWorkspace.shared.open(url) else {
-            logger.error("系统设置跳转被拒（\(kind.settingsAnchor)）："
-                         + "本应用可能未在 LaunchServices 登记，或系统设置被策略禁用")
-            return
-        }
-        // 注意：这里**不能**调 NSApp.activate。实测（macOS 27）深链本身就会把系统设置
-        // 带到前台，紧接着激活本应用反而会把前台抢回来 —— 观感就是「跳了一下又弹回自己」，
-        // 与「点授权没跳转」是同一个用户结论。跳转成功时前台该归系统设置。
-        logger.info("已打开系统设置：\(kind.title) → \(kind.settingsAnchor)")
-    }
 
     /// 在 Finder 中显示本应用（用户手动「+」添加时需要自己找到 .app，省掉翻目录这一步）
     func revealAppInFinder() {

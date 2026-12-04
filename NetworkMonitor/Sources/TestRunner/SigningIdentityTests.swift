@@ -122,6 +122,29 @@ func runSigningIdentityTests() {
     prefs.reset()
     assertEqual(prefs.lastIdentity, nil, "reset 清掉历史")
 
+    // MARK: 旧口径写下的历史作废（修复自身不得再制造一次假警报）
+
+    // 现场：修复前读取器用 flags: [] 读签名信息，kSecCodeInfoCertificates 根本不出现，
+    // 于是本机存储里躺着 "adhoc:cea5ebf2…"，而包其实是证书签名的。
+    // 修复后第一次启动会读到 certificate —— 若拿它去比那条错记录，就是又一次
+    // 「签名已变化，请重新确认」。判据版本号让那段历史直接作废。
+    let staleStorage = InMemoryStorage()
+    staleStorage.set("adhoc:cea5ebf273b919309b272d68cecaabfe98b36154",
+                     forKey: "permissions.lastSigningFingerprint")
+    // 刻意不写版本号：这正是旧版留下的形态
+    let stalePrefs = SigningIdentityPreferences(storage: staleStorage)
+    assertEqual(stalePrefs.lastIdentity?.kind, .adhoc, "旧记录读得出来（确实是 adhoc 形态）")
+    assertEqual(stalePrefs.reconcile(current: currentCert), nil,
+                "旧口径的 adhoc 记录不参与比较（否则修复本身又报一次假警报）")
+    assertEqual(stalePrefs.lastIdentity, currentCert, "作废之后仍然把真身份记下来")
+
+    // 反向必须保住：版本号对得上时，「证书 → adhoc」是真变化，照常提示
+    let sameVersionStorage = InMemoryStorage()
+    let sameVersionPrefs = SigningIdentityPreferences(storage: sameVersionStorage)
+    sameVersionPrefs.reconcile(current: currentCert)   // 首启动，写下的记录带当前版本号
+    assertEqual(sameVersionPrefs.reconcile(current: adhoc)?.change, .switchedBetweenModes,
+                "同一判据口径下换形态照常提示（作废逻辑不能吞真警报）")
+
     // MARK: 关于页安装卡文案（证书签名下不许再说「替换即失权」）
 
     let certNote = SigningIdentityText.installNote(isCertificateSigned: true)
