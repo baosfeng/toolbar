@@ -4,7 +4,7 @@ import Foundation
 
 /// 「这一行该配哪个 SF Symbol」的白名单
 ///
-/// 为什么用白名单而不是按关键字猜：设置行标题是人工文案（「开机自启动」「马赛克粒度」），
+/// 为什么用白名单而不是按关键字猜：设置行标题是人工文案（「开机自启动」「滚轮调数值」），
 /// 关键字推断一定会把「通知」类与「额度通知」类混在一起，出现图标撒谎。
 /// 白名单里没写的行就不画图标 —— 少一个图标不伤，画错一个反而误导。
 ///
@@ -30,11 +30,7 @@ public enum SettingsRowIconMap {
         "渲染帧率": "gauge.with.dots.needle.67percent",
         // 截图与贴图
         "默认颜色": "paintbrush",
-        "线宽": "pencil.line",
         "虚线": "line.diagonal",
-        "文字字号": "textformat.size",
-        "马赛克粒度": "square.grid.3x3",
-        "模糊强度": "drop",
         "文字提示": "text.bubble",
         "位置": "arrow.down.to.line",
         "标注工具": "pencil.and.outline",
@@ -73,7 +69,6 @@ public enum SettingsRowIconMap {
         "PIN": "key",
         "接收目录": "folder",
         // 补充：按设置页实际行标题覆盖（测试逐条解析符号名，写错会红）
-        "默认不透明度": "circle.lefthalf.filled",
         "额度恢复通知": "bell.badge.waveform",
         "额度回升通知": "arrow.up.circle",
         "项目地址": "link",

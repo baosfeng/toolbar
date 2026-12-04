@@ -1,15 +1,18 @@
 import AppKit
 import NetworkMonitorCore
-import NetworkMonitorDesign
 import NetworkMonitorUI
 import NetworkMonitorFeatureSnip
 
 // MARK: - 截图与贴图设置页
 
-/// 截图与贴图设置 — 标注默认值、贴图不透明度与保存行为
+/// 截图与贴图设置 — 标注默认值、贴图行为与保存行为
 ///
 /// 迁移自已下线的 `SnipSettingsWindow`：存储键沿用 `SnipPreferenceKey`，老设置继续生效。
 /// 快速保存目录可自定义（偏好 `snip.quickSaveDirectoryPath`），未自定义时回落到默认目录。
+///
+/// **连续值全部下沉到截图里调**（线宽 / 字号 / 马赛克粒度 / 模糊强度 / 贴图不透明度）：
+/// 设置页只留滚轮表达不了的项 —— 枚举、布尔、路径、数值上限。
+/// 偏好键一个都没删，消费方照旧读取，老用户已存的值继续生效。
 ///
 /// 「截图完成」的通知行也放本页：截图这件事的声音与触觉跟着截图设置走。
 final class SettingsCapturePane: SettingsPaneView, SettingsNotificationEventHosting {
@@ -32,32 +35,21 @@ final class SettingsCapturePane: SettingsPaneView, SettingsNotificationEventHost
     /// 输出格式（PNG / JPEG）
     var saveFormatControl: NSSegmentedControl?
     /// JPEG 质量滑块与它的数值标签（PNG 档下禁用）
+    ///
+    /// 特意留在设置页：质量只在 PNG / JPEG 两档之间细分，截图里没有对应的滚轮对象
+    /// （与「连续值下沉」的口径不冲突 —— 它不是标注参数）。
     var jpegQualitySlider: NSSlider?
     var jpegQualityLabel: NSTextField?
     /// OCR 识别成功后是否额外贴出文字图
     private var ocrPinSwitch: NSSwitch?
-    private var alphaSlider: NSSlider?
-    private var alphaValueLabel: NSTextField?
     /// 放宽为 internal：控件在 SettingsCapturePane+Pin.swift 里创建与刷新
     var displayImageFilesSwitch: NSSwitch?
     var recoverablePopup: NSPopUpButton?
     /// 标注样式控件（组装 / 回灌 / 动作都在 SettingsAnnotationCard.swift 里）
     /// 放宽为 internal：该扩展文件要创建与回灌
-    var widthControl: NSStepper?
-    var widthValueLabel: NSTextField?
     var dashedSwitch: NSSwitch?
-    /// 滚轮调数值的总开关
+    /// 滚轮调数值的总开关（连续值下沉后它管的语义更多，更需要这个开关）
     var scrollAdjustSwitch: NSSwitch?
-    var fontSizeControl: NSStepper?
-    /// 马赛克粒度步进器（像素块边长）
-    var mosaicControl: NSStepper?
-    /// 模糊强度步进器（高斯半径）
-    var blurControl: NSStepper?
-    var fontSizeValueLabel: NSTextField?
-    /// 马赛克粒度的数值文本
-    var mosaicValueLabel: NSTextField?
-    /// 模糊强度的数值文本
-    var blurValueLabel: NSTextField?
     var colorButtons: [NSButton] = []
     private var hotKeyRecorders: [SnipHotKeyAction: HotKeyRecorderView] = [:]
 
@@ -116,35 +108,14 @@ final class SettingsCapturePane: SettingsPaneView, SettingsNotificationEventHost
         buildSaveSection()
         page.addCard(notificationCard.card, sectionTitle: "通知与音效")
         buildHotKeySection()
-        page.addNote("「选择…」切换快速保存目录后只影响之后的截图落盘，已保存的文件不会迁移；"
-                     + "标注默认颜色与线宽对新截图生效。")
+        page.addNote("「选择…」切换快速保存目录后只影响之后的截图落盘，已保存的文件不会迁移。"
+                     + "线宽、文字字号、马赛克粒度、模糊强度都改成在截图里用滚轮现场调"
+                     + "（指针停在哪个对象上就调哪个），贴图不透明度在贴图窗里 ⌃ + 滚轮调；"
+                     + "设置页只保留滚轮表达不了的项，标注默认颜色与虚线对新截图生效。")
     }
 
     private func buildPinSection() {
-        let slider = NSSlider(value: 1, minValue: 0.3, maxValue: 1,
-                              target: self, action: #selector(alphaChanged))
-        slider.isContinuous = true
-        slider.widthAnchor.constraint(equalToConstant: 140).isActive = true
-        slider.setAccessibilityLabel("贴图默认不透明度")
-        alphaSlider = slider
-
-        let value = MenuPanelLabel.text("100%", font: SettingsTheme.rowValueFont,
-                                        color: SettingsTheme.textSecondary)
-        value.alignment = .right
-        value.widthAnchor.constraint(equalToConstant: 44).isActive = true
-        value.setContentHuggingPriority(.required, for: .horizontal)
-        value.setContentCompressionResistancePriority(.required, for: .horizontal)
-        alphaValueLabel = value
-
-        let stack = NSStackView(views: [slider, value])
-        stack.orientation = .horizontal
-        stack.alignment = .centerY
-        stack.spacing = 8
-        let row = SettingsRowView(title: "默认不透明度")
-        row.trailingStack.addArrangedSubview(stack)
-
         let card = SettingsCardView()
-        card.addRow(row)
         // 内容源与恢复池两行在扩展文件里组装（守住单文件体积门禁）
         addPinContentSourceRows(to: card)
         page.addCard(card, sectionTitle: "贴图")
@@ -200,11 +171,6 @@ final class SettingsCapturePane: SettingsPaneView, SettingsNotificationEventHost
         refreshSaveFormat()
 
         refreshPinContentSource()
-
-        let alpha = PinDefaultAlphaResolver.load(storage: storage)
-        alphaSlider?.doubleValue = alpha
-        alphaValueLabel?.stringValue = "\(Int((alpha * 100).rounded()))%"
-
         refreshAnnotationStyle()
 
         refreshQuickSaveDirectory()
@@ -236,7 +202,6 @@ final class SettingsCapturePane: SettingsPaneView, SettingsNotificationEventHost
         updateColorSelection()
     }
 
-
     // MARK: - 动作
 
     @objc private func ocrPinChanged() {
@@ -245,18 +210,10 @@ final class SettingsCapturePane: SettingsPaneView, SettingsNotificationEventHost
         logger.info("识别后贴图：\(enabled ? "开" : "关")")
     }
 
-    @objc private func alphaChanged() {
-        let value = alphaSlider?.doubleValue ?? 1
-        storage.set(Double(value), forKey: PinDefaultAlphaPreferenceKey.pinDefaultAlpha)
-        alphaValueLabel?.stringValue = "\(Int((value * 100).rounded()))%"
-    }
-
     /// 放宽为 internal：标注卡片的色块在 SettingsAnnotationCard.swift 里创建
     @objc func colorChanged(_ sender: NSButton) {
         guard Self.palette.indices.contains(sender.tag) else { return }
         storage.set(Self.palette[sender.tag].hex, forKey: SnipPreferenceKey.annotationColor)
         updateColorSelection()
     }
-
-
 }

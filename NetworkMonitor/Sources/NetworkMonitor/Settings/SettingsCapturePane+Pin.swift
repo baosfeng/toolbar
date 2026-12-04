@@ -9,6 +9,10 @@ import NetworkMonitorFeatureSnip
 /// 两行都只写偏好，消费方分别在：
 /// - 图片文件优先显示图像 → `SnipController+Pin.swift` 的 `pinFileContent`
 /// - 可被恢复的已关闭贴图数 → `PinWindowController.recoverableCount`
+///
+/// 贴图的连续值（默认不透明度）**不在设置页**：贴图窗里 ⌃ + 滚轮现场调，
+/// 消费方 `PinWindow` 仍读 `PinDefaultAlphaPreferenceKey.pinDefaultAlpha`，
+/// 老用户已存的值继续生效，只是不再有设置入口。
 extension SettingsCapturePane {
 
     /// 往贴图卡片追加内容源开关与恢复池上限两行（在 `buildPinSection` 里调用）
