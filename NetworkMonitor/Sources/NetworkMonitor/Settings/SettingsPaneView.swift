@@ -22,6 +22,10 @@ class SettingsPaneView: NSView {
     var permissionSource: (any SystemPermissionProviding)?
     /// 跳「系统权限」页（组合根注入；nil = 就地卡不显示跳转按钮）
     var onOpenPermissions: (() -> Void)?
+    /// 基类挂的就地简版卡 —— 必须持有：NSButton.target 是弱引用，
+    /// 写成 `attachPermissionEntryCard` 的局部变量会让卡片随方法返回释放，
+    /// 行内「查看系统权限」按钮随之变哑（与 `SettingsPermissionPane.permissionCard` 同一根因）
+    private var entryPermissionCard: SystemPermissionInPlaceCard?
 
     init(section: SettingsSection) {
         page = SettingsPageStack(section: section)
@@ -53,6 +57,7 @@ class SettingsPaneView: NSView {
         let card = SystemPermissionInPlaceCard(permissions: permissionSource, kinds: kinds)
         card.onOpenCenter = { [weak self] in self?.onOpenPermissions?() }
         card.attach(to: page, sectionTitle: sectionTitle)
+        entryPermissionCard = card
     }
 
     /// 同步外部状态（切页 / 重新显示时调用）

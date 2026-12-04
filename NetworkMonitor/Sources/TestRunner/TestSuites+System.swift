@@ -18,6 +18,7 @@ func runSystemSuites() {
     runSystemPermissionTests()
     runSigningIdentityTests()   // 签名身份变化 → 是否提示重新授权（首启动 / 换证书 / ad-hoc 重建 / 换形态）
     runPermissionSourceGuardTests()
+    runWeakTargetRetentionTests()   // 控件 target 持有：NSButton.target 是弱引用，卡片只存局部变量会让按钮静默变哑
     runSystemMetricsTests()
     runSystemEnvironmentFormattingTests()   // 屏幕 / VPN / 开机时长 / 磁盘静态健康（nil ≠ 0、常驻 utun 不算 VPN）
     runSystemPaletteTests()

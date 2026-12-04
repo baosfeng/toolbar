@@ -114,11 +114,10 @@ public struct SystemPermissionEntry: Equatable, Sendable {
     public func manualAddGuide(appPath: String) -> String {
         let name = AppIdentity.displayName
         switch kind {
-        case .screenCapture:
-            return "在「录屏与系统录音」列表里找中文名「\(name)」并打开开关；"
-                + "确实没有时点列表下方 + 添加 \(appPath)"
-        case .accessibility:
-            return "在「辅助功能」列表里找中文名「\(name)」并打开开关；"
+        case .screenCapture, .accessibility:
+            // 面板名一律取 `settingsPaneName`：macOS 27 把「辅助功能」改名为
+            // 「设备控制和数据访问」，写死旧名会让用户按名字找不到那一行。
+            return "在「\(kind.settingsPaneName)」列表里找中文名「\(name)」并打开开关；"
                 + "确实没有时点列表下方 + 添加 \(appPath)"
         case .clipboard, .notification, .loginItem:
             return ""

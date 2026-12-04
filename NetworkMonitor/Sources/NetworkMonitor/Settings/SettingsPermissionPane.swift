@@ -19,6 +19,13 @@ final class SettingsPermissionPane: SettingsPaneView {
     private let logger: LoggingService
     /// 签名变化提示带（refresh 时按最新快照重刷「哪些权限待重授」）
     private var signingBand: SettingsSigningNoticeBand?
+    /// 五行权限卡 —— 必须由本页持有（根因见下面注释）
+    ///
+    /// 为什么必须存成属性：AppKit 的 NSButton.target 是 **弱引用**。卡片本身不是 NSView
+    /// （它持有卡片视图 + 各行按钮），写成 buildContent 里的局部变量时，方法一返回就被释放，
+    /// 按钮的 target 随之变 nil —— 点「授权」毫无反应，而 action 名仍在、界面无异常、无日志，
+    /// 属于「静默失效」。实测：临时 target 的按钮 target == nil，持有后 != nil 且能收到事件。
+    private var permissionCard: SystemPermissionCard?
 
     init(permissions: any SystemPermissionProviding,
          logger: LoggingService = AppContext.shared.logger) {
@@ -31,8 +38,10 @@ final class SettingsPermissionPane: SettingsPaneView {
         // 提示带排在第一张卡之上：签名变了的时候它比任何一张卡都重要，
         // 而用户此时最常做的动作就是「打开系统设置」重勾
         buildSigningNoticeBand()
+        // 必须赋给属性：局部变量会在本方法返回时释放，NSButton 的弱 target 随之变 nil
         let card = SystemPermissionCard(permissions: permissions, logger: logger)
         card.attach(to: page)
+        permissionCard = card
         buildEntryCard()
         page.addNote("五类权限的标题、状态、深链与「要不要重启」只有一个出处："
                      + "各功能页的就地入口读的是同一份快照，不会出现两页说法不一致。")

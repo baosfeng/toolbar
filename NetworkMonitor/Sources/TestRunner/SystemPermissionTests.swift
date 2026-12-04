@@ -21,6 +21,13 @@ func runSystemPermissionTests() {
                  "com.apple.Notifications-Settings.extension",
                  "com.apple.LoginItems-Settings.extension"],
                 "系统设置锚点（单点出处）")
+    // 面板显示名与锚点**分开**：macOS 27 把「辅助功能」改名为「设备控制和数据访问」，
+    // 锚点仍是 Privacy_Accessibility。两件事混成一个字段时，改显示名会被误做成改锚点。
+    assertEqual(SystemPermissionKind.allCases.map(\.settingsPaneName),
+                ["设备控制和数据访问", "录屏与系统录音", "隐私与安全", "通知", "登录项"],
+                "系统设置面板显示名（给人看，与锚点解耦）")
+    assertEqual(SystemPermissionKind.accessibility.settingsAnchor, "Privacy_Accessibility",
+                "辅助功能面板改名后锚点不变（改名 ≠ 锚点失效）")
     assertEqual(SystemPermissionKind.allCases.filter(\.anchorsPrivacyPane),
                 [.accessibility, .screenCapture, .clipboard],
                 "只有三类隐私面板接在隐私与安全性之后")
@@ -141,8 +148,10 @@ func runSystemPermissionTests() {
     assertContains(guide, "录屏与系统录音", "引导指明系统设置里的列表名")
     assertContains(guide, AppIdentity.displayName, "引导给出中文名（用户按它找）")
     assertContains(guide, appPath, "引导给出兜底添加路径")
+    // macOS 27 把该面板改名为「设备控制和数据访问」：引导必须写用户实际看到的名字
     assertContains(SystemPermissionEntry(kind: .accessibility, state: .pending)
-                    .manualAddGuide(appPath: appPath), "辅助功能", "辅助功能引导指明面板名")
+                    .manualAddGuide(appPath: appPath), "设备控制和数据访问",
+                   "辅助功能引导写 macOS 27 的实际面板名")
     assertEqual(SystemPermissionEntry(kind: .clipboard, state: .pending).manualAddGuide(appPath: appPath), "",
                 "剪贴板访问没有这条引导")
     assertEqual(SystemPermissionEntry(kind: .loginItem, state: .pending).manualAddGuide(appPath: appPath), "",

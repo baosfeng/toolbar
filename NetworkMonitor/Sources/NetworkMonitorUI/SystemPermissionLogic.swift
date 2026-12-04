@@ -43,6 +43,23 @@ public enum SystemPermissionKind: String, CaseIterable, Sendable {
         }
     }
 
+    /// 系统设置里本权限所在面板的**显示名** —— 引导文案与副标题用
+    ///
+    /// 与 `settingsAnchor` 分开：锚点是系统的稳定 id（发布后不可改），显示名是给人看的。
+    /// macOS 27 把原「隐私与安全性 → 辅助功能」改名为「设备控制和数据访问」（实测：该面板
+    /// 的描述就是原辅助功能那句「监控键盘、追踪网站、录屏以及控制 Mac 上的任何 App」，
+    /// 且本应用就在列表里），锚点 `Privacy_Accessibility` 仍然有效 —— 两者必须分开表达，
+    /// 否则「面板改名」会被误判成「锚点失效」，改锚点反而把跳转改坏。
+    public var settingsPaneName: String {
+        switch self {
+        case .accessibility: return "设备控制和数据访问"
+        case .screenCapture:  return "录屏与系统录音"
+        case .clipboard:      return "隐私与安全"
+        case .notification:   return "通知"
+        case .loginItem:      return "登录项"
+        }
+    }
+
     /// 系统设置的锚点名 —— 全仓唯一出处
     ///
     /// 前三类是「隐私与安全性」面板里的子锚点，后两类是独立的设置扩展面板 id；
