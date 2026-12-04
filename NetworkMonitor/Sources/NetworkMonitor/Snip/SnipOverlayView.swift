@@ -42,10 +42,7 @@ final class SnipOverlayView: NSView {
     var windowDetectionEnabled = true
     /// 尺寸标签的实际矩形（绘制时更新），点击它可输入精确尺寸
     var sizeLabelFrame: CGRect = .zero
-    /// 尺寸输入框
-    ///
-    /// 写入只走 `replaceSizeEditor`：编辑态信号要在一处收口（didSet 通知 delegate），
-    /// 散着赋值迟早漏掉某个入口——本轮「文字打不进字」就是漏信号的下场。
+    /// 尺寸输入框 —— 写入只走 `replaceSizeEditor`：编辑态信号要在一处收口（didSet 通知 delegate）。
     /// 放宽为 private(set)：动作扩展文件（+Actions）经 replaceSizeEditor 写入。
     private(set) var sizeEditor: SizeEditorField? {
         didSet { textEditingDidChange() }
@@ -87,6 +84,8 @@ final class SnipOverlayView: NSView {
     var textEditingIndex: Int?
     /// 当前选中的标注下标（文字缩放 / 旋转用）
     var selectedAnnotationIndex: Int?
+    /// 正在进行的标注拖动（放宽为 internal：状态机在 SnipDragInteraction）
+    var annotationDragSession: SnipAnnotationDragSession?
     /// 首帧重绘尝试次数（只在拿不到绘图上下文时自增，用于终止重试）
     var redrawAttempts = 0
     /// 首帧内容是否已真正画进窗口（窗口以透明上屏、首帧画好再淡入）
@@ -107,16 +106,16 @@ final class SnipOverlayView: NSView {
         onShown: { [unowned self] in self.onHintsShown?() })
     /// 看过提示后回写偏好（由编排层注入）
     var onHintsShown: (() -> Void)?
-    /// 本次按下时的落点（用于区分单击选窗与拖拽选区）
-    /// 放宽为 internal：动作扩展文件（+Actions 的单击选窗判定）要读写
+    /// 按下落点与悬停窗口（区分单击选窗 / 拖拽选区；放宽为 internal：+Actions 要读写）
     var pressPoint: CGPoint?
-    /// 本次按下时悬停的窗口（松手且位移很小时用它成立整窗选区）
-    /// 放宽为 internal：动作扩展文件（+Actions 的单击选窗判定）要读写
     var pressedWindow: SnipWindowInfo?
 
     /// 数值旋钮控制器（线宽 / 字号 / 透明度 / 马赛克 / 模糊 / 放大镜）
     /// 数值调整自成一套行为，塞进本类扩展会让同族合计门禁告警；装配见 Snip/Numeric/。
     lazy var numeric = makeNumericController()
+    /// 指针停在哪条标注上 + 何时开始停（秒）；放宽为 internal：探测 / 过闸 / 绘制都在 SnipWheelHover
+    var hoveredWheelIndex: Int?
+    var hoveredWheelSince: TimeInterval?
 
     init(frame: NSRect,
          screenshot: CGImage,
@@ -287,7 +286,7 @@ final class SnipOverlayView: NSView {
 
     /// 编辑态收口：任何输入框的装上 / 卸下都从这里通知出去
     ///
-    /// 只有一处生产信号，五个入口（beginTextEditing / commitTextEditing / cancelTextEditing /
+    /// 只有一处生产信号，四个入口（beginTextEditing / commitTextEditing /
     /// beginSizeEditing / endSizeEditing）自动全覆盖。修之前信号写在按键接收端、排在 guard
     /// 之后成了死代码，于是系统层 tap 恒按「非编辑态」吞掉输入框里的键。
     private func textEditingDidChange() {

@@ -25,7 +25,26 @@ extension SnipToolBarView {
             super.scrollWheel(with: event)
             return
         }
-        let steps = SnipBarNumericInteraction.steps(for: event, stepper: &numericScrollAccumulator)
+        let steps = SnipBarNumericInteraction.steps(for: event, stepper: &numericAccumulators.scroll)
+        guard steps != 0 else { return }
+        delegate?.toolBarDidScrollNumeric(param, steps: steps,
+                                          intent: SnipBarNumericInteraction.intent(for: event))
+    }
+
+    /// 数值按钮上双指捏合 = 同样调那颗按钮代表的数值
+    ///
+    /// 触控板的两条手势在 AppKit 里是两个入口（滑动报 scrollWheel、捏合报 magnify），
+    /// 只接前者会让「我捏一下想调线宽」完全没反应。判定口径与滚轮逐条对齐，
+    /// 只换输入归一化，否则同一颗按钮上两种手势的步长会各走一套。
+    override func magnify(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let hit = item(at: point),
+              let param = SnipBarNumericInteraction.param(for: hit, selectedTool: selectedTool) else {
+            super.magnify(with: event)
+            return
+        }
+        let steps = SnipBarNumericInteraction.magnifySteps(for: event,
+                                                           magnifier: &numericAccumulators.magnify)
         guard steps != 0 else { return }
         delegate?.toolBarDidScrollNumeric(param, steps: steps,
                                           intent: SnipBarNumericInteraction.intent(for: event))

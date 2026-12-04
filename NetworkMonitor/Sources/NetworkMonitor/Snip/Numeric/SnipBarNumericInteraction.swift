@@ -10,6 +10,15 @@ import NetworkMonitorUI
 /// 同族合计门禁只允许变小——按类名继续堆 +扩展 会一直撞这道门。
 /// 这里只做「命中的那颗按钮代表哪个参数」+「滚了几格」+「是不是双击复位」三件判断，
 /// 工具条只留一行转发，视图不再长身体。
+/// 工具条数值按钮上的手势余量 —— 滚轮与捏合各一份
+///
+/// 两份额度不能合并：滚轮按「点位移」累加、捏合按「无量纲放大倍数」累加，
+/// 共用一份会把「先滚两下再捏一下」里滚轮的零头算进捏合，表现为捏合莫名多走一两格。
+struct SnipBarNumericAccumulators {
+    var scroll = SnipScrollStepper()
+    var magnify = SnipTrackpadMagnifier()
+}
+
 @MainActor
 enum SnipBarNumericInteraction {
 
@@ -37,6 +46,16 @@ enum SnipBarNumericInteraction {
         stepper.feed(delta: event.scrollingDeltaY,
                      hasPreciseDeltas: event.hasPreciseScrollingDeltas,
                      isMomentum: event.momentumPhase != [])
+    }
+
+    /// 一次捏合要推进几步（余量累加在调用方持有）
+    ///
+    /// 与画布 / 标注上的捏合共用同一份归一化口径（SnipTrackpadMagnifier，7%/步），
+    /// 与滚轮侧同理：同一台机器上「在画布上捏」与「在按钮上捏」手感不该分叉。
+    static func magnifySteps(for event: NSEvent, magnifier: inout SnipTrackpadMagnifier) -> Int {
+        magnifier.feed(magnification: event.magnification,
+                       isGestureEnded: event.phase.contains(.ended) || event.phase.contains(.cancelled),
+                       hasMomentum: !event.momentumPhase.isEmpty)
     }
 
     /// 滚轮的调整意图（⌘ 快 / ⌥ 精）

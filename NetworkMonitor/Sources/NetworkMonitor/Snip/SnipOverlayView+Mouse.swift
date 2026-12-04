@@ -1,5 +1,6 @@
 import AppKit
 import NetworkMonitorCore
+import NetworkMonitorUI
 
 // MARK: - 鼠标交互（从主类拆出，守住单文件门禁）
 
@@ -13,6 +14,7 @@ extension SnipOverlayView {
 
     override func mouseMoved(with event: NSEvent) {
         pointer = localPoint(of: event)
+        updateHoveredWheelTarget()
         if state.phase == .idle {
             updateHoveredWindow()
             needsDisplay = true
@@ -61,6 +63,9 @@ extension SnipOverlayView {
             confirm()
             return
         }
+        // 命中优先级：标注把手 > 标注内部 > 选区把手 > 新建选区
+        // （见 SnipMouseHitKind；用户明确指着标注时不该被选区抢走）
+        if beginAnnotationDrag(at: point, clickCount: event.clickCount) { return }
         if handleAnnotationMouseDown(at: point) { return }
         if let handle = state.hitTest(point, handleSize: Self.handleSize) {
             state.beginAdjust(handle, at: point)
@@ -80,6 +85,7 @@ extension SnipOverlayView {
     override func mouseDragged(with event: NSEvent) {
         let point = localPoint(of: event)
         pointer = point
+        if continueAnnotationDrag(to: point, lockingAspect: event.modifierFlags.contains(.shift)) { return }
         if handleAnnotationMouseDragged(to: point, lockingShift: event.modifierFlags.contains(.shift)) { return }
         if state.phase == .dragging {
             // 拖拽中按过空格 = 移动选区而不是继续拉边（Snipaste 高级技巧同款）
@@ -95,6 +101,7 @@ extension SnipOverlayView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if endAnnotationDrag(at: localPoint(of: event)) { return }
         if handleAnnotationMouseUp() { return }
         if state.phase == .dragging {
             state.end()
@@ -131,20 +138,4 @@ extension SnipOverlayView {
         }
     }
 
-    /// 滚轮：唯一入口交给数值调整（见 SnipNumericController）
-    ///
-    /// 早期这里是两条互相打架的通路：handleStyleScroll 走档位吸附、
-    /// 下面这段走「选中文字改 fontScale」。结果是同一个滚轮在两种状态下
-    /// 手感完全不同（一个有档位、一个 3% 连续），而且都不落偏好。
-    /// 现在统一成「选了什么就调什么」，步长与范围都来自 SnipNumericParam。
-    override func scrollWheel(with event: NSEvent) {
-        // 总开关关掉时整条通路放行，不只跳过数值调整：
-        // 半开半关会让人分不清「滚轮在这个界面到底能不能用」
-        guard scrollAdjustEnabled else {
-            super.scrollWheel(with: event)
-            return
-        }
-        if numeric.handleScroll(event) { return }
-        super.scrollWheel(with: event)
-    }
 }

@@ -117,12 +117,12 @@ func runSnipNumericTests() {
     assertEqual(bigger.boundingRect.midY, rect.boundingRect.midY, "纵向同样以中心为锚")
     let (smaller, _) = SnipAnnotationScaler.scaled(rect, steps: -1)
     assertEqual(smaller.boundingRect.width < 100, true, "缩小生效")
-    // 轨迹类不参与整体缩放（画笔整体缩放会让每一笔间距一起变）
+    // 轨迹类（画笔 / 折线）已纳入整体缩放；缩放数学的完整覆盖见 SnipAnnotationScalerTests
     let stroke = SnipAnnotation(kind: .freehand,
                                 start: CGPoint(x: 0, y: 0),
                                 end: CGPoint(x: 10, y: 10),
                                 points: [CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 10)])
-    assertEqual(SnipAnnotationScaler.scaled(stroke, steps: 1).changed, false, "轨迹类不整体缩放")
+    assertEqual(SnipAnnotationScaler.scaled(stroke, steps: 1).changed, true, "画笔轨迹也参与整体缩放")
     assertEqual(SnipAnnotationScaler.scaled(rect, steps: 0).changed, false, "0 步不变")
 
     // MARK: 效果强度：马赛克与模糊各自独立且带在标注上
@@ -137,6 +137,12 @@ func runSnipNumericTests() {
     assertEqual(SnipEffectStyle.clampMosaic(999), 32, "马赛克上限 32")
     assertEqual(SnipEffectStyle.clampBlur(0), 1, "模糊下限 1")
     assertEqual(SnipEffectStyle.clampBlur(999), 40, "模糊上限 40")
+
+    // 两个子套件由本入口内部调用（与 ClipboardCapacityTests 同款做法）：
+    // 登记表 TestSuites/TestSuites+Snip 是同族合计门禁里的棘轮族，不增行。
+    runSnipAnnotationScalerTests()  // 缩放数学：乘法步进对称性 / 指针锚点 / 文字不缩放 / 画笔与序号可缩放
+    runSnipWheelTargetTests()       // 滚轮归属：指针命中谁就调谁（文字 / 马赛克 / 模糊 / 其它图形 / 空白回落画布）
+    runSnipTrackpadMagnifierTests() // 触控板捏合：一档一步 / 手势结束清余量 / 指数因子正负对称
 
     print("✅ 数值任意可调测试通过")
 }

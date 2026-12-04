@@ -35,12 +35,29 @@ public enum SnipNumericHUD {
         public let value: CGFloat
         /// 调整意图的角标（精调 / 快调），coarse 时无角标
         public let intent: SnipNumericIntent
+        /// 这一次调的是「下一笔」还是「已画好的那条」
+        ///
+        /// 必须写出来：指针没压在任何标注上时，滚轮改的是下一笔的默认值，
+        /// 而屏幕上没有任何东西会变 —— 用户以为「滚轮坏了」，实际是改对了对象、只是看不见。
+        public let scope: Scope
 
-        public init(param: SnipNumericParam, value: CGFloat, intent: SnipNumericIntent) {
+        public init(param: SnipNumericParam,
+                    value: CGFloat,
+                    intent: SnipNumericIntent,
+                    scope: Scope = .current) {
             self.param = param
             self.value = value
             self.intent = intent
+            self.scope = scope
         }
+    }
+
+    /// 调整作用域
+    public enum Scope: Equatable, Sendable {
+        /// 改的是指针下那条已画的标注
+        case current
+        /// 改的是下一笔的默认值（画布空白处）
+        case next
     }
 
     /// 文案：`线宽 12 pt` / `透明度 60%` / `线宽 12 pt · 精调`
@@ -48,8 +65,11 @@ public enum SnipNumericHUD {
     /// 参数名用短名（`马赛克` 而不是 `马赛克粒度`）：气泡要贴光标、越窄越好。
     public static func text(for entry: Entry) -> String {
         let body = entry.param.shortDisplayName + " " + entry.param.format(entry.value)
-        guard let badge = entry.intent.badge else { return body }
-        return body + " · " + badge
+        // 「下一笔」这个前缀只在画布空白处出现：它是唯一一个改了却看不见的路径，
+        // 必须当场地告诉用户「你调的不是屏幕上这条」。
+        let scoped = entry.scope == .next ? body + "（下一笔）" : body
+        guard let badge = entry.intent.badge else { return scoped }
+        return scoped + " · " + badge
     }
 
     /// 气泡左上角的位置

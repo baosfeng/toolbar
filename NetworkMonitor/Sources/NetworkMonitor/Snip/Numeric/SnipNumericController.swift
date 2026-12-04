@@ -23,6 +23,9 @@ final class SnipNumericController {
     var selectedIndex: () -> Int?
     /// 读一条已绘标注
     var annotationAt: (Int) -> SnipAnnotation?
+    /// 读全部已绘标注（顺序即图层顺序）—— 指针定向要「指针压在哪条上」，
+    /// 只有拿到整张标注表才判得出来；单条读口是给「已经知道下标」的场景用的
+    var allAnnotations: () -> [SnipAnnotation]
     /// 替换一条已绘标注
     var replaceAnnotation: (Int, SnipAnnotation) -> Void
     /// 当前工具（nil = 还在操作选区）
@@ -35,6 +38,15 @@ final class SnipNumericController {
     var viewBounds: () -> CGRect
     /// 挂读数气泡的父视图（由覆盖层提供，控制器不持有窗口）
     var hostView: () -> NSView?
+    /// 文字输入框在场时把新字号同步进它的字体（nil = 没有输入框，忽略）
+    var syncTextEditorFont: ((CGFloat) -> Void)?
+    /// 滚轮 / 捏合即将改动某条标注时，把它切成选中态（让用户看得见改的是谁）
+    var selectForWheel: (Int) -> Void = { _ in }
+    /// 把一条标注的改动写回（第二参数是「连续调整分组标识」）
+    ///
+    /// 为什么分组标识要由控制器给：只有它知道「这一格滚轮属于哪一类调整」，
+    /// 覆盖层拿到 id 才能把「滚 30 格字号」合并成一步撤销，而不是 30 步。
+    var replaceAnnotationWithGroup: ((Int, SnipAnnotation, String?) -> Void)?
 
     // MARK: - 会话状态
 
@@ -49,22 +61,30 @@ final class SnipNumericController {
          commitStyle: @escaping (SnipAnnotationStyle) -> Void,
          selectedIndex: @escaping () -> Int?,
          annotationAt: @escaping (Int) -> SnipAnnotation?,
+         allAnnotations: @escaping () -> [SnipAnnotation],
          replaceAnnotation: @escaping (Int, SnipAnnotation) -> Void,
          activeTool: @escaping () -> SnipTool?,
          hasSelection: @escaping () -> Bool,
          pointerLocation: @escaping () -> CGPoint,
          viewBounds: @escaping () -> CGRect,
-         hostView: @escaping () -> NSView?) {
+         hostView: @escaping () -> NSView?,
+         syncTextEditorFont: ((CGFloat) -> Void)? = nil,
+         selectForWheel: @escaping (Int) -> Void = { _ in },
+         replaceAnnotationWithGroup: ((Int, SnipAnnotation, String?) -> Void)? = nil) {
         self.readStyle = readStyle
         self.commitStyle = commitStyle
         self.selectedIndex = selectedIndex
         self.annotationAt = annotationAt
+        self.allAnnotations = allAnnotations
         self.replaceAnnotation = replaceAnnotation
         self.activeTool = activeTool
         self.hasSelection = hasSelection
         self.pointerLocation = pointerLocation
         self.viewBounds = viewBounds
         self.hostView = hostView
+        self.syncTextEditorFont = syncTextEditorFont
+        self.selectForWheel = selectForWheel
+        self.replaceAnnotationWithGroup = replaceAnnotationWithGroup
     }
 
     // MARK: - 当前工具对应哪根旋钮
@@ -75,12 +95,15 @@ final class SnipNumericController {
     /// 马赛克调粒度、模糊调强度。工具条上「更多」里的工具同样适用。
     var activeParam: SnipNumericParam? {
         guard let tool = activeTool(), hasSelection() else { return nil }
-        switch tool {
-        case .text: return .fontSize
-        case .mosaic: return .mosaicBlock
-        case .blur: return .blurRadius
-        default: return .lineWidth
-        }
+        return SnipWheelToolParam.primary(for: tool)
+    }
+    
+    /// 当前工具的主旋钮，**不要求已成立选区**
+    ///
+    /// 与 `activeParam` 的差别只在一条 guard：用户点一下空白准备写字的瞬间还没有选区内的
+    /// 标注，但「文字工具 → 滚轮调字号」这件事此刻就该成立。滚轮分流的画布空白档走这条。
+    var canvasParam: SnipNumericParam? {
+        SnipWheelToolParam.primary(for: activeTool())
     }
 
     /// 读一个参数当前的值
@@ -131,12 +154,15 @@ final class SnipNumericController {
     /// 返回值给调用方决定按键是否放行：已经到 40pt 还按加粗，应当把键交回系统，
     /// 而不是吞掉一个什么都不做的操作（吞键会让用户以为键盘失灵）。
     @discardableResult
-    func adjust(_ param: SnipNumericParam, steps: Int, intent: SnipNumericIntent) -> Bool {
+    func adjust(_ param: SnipNumericParam,
+                steps: Int,
+                intent: SnipNumericIntent,
+                scope: SnipNumericHUD.Scope = .current) -> Bool {
         let current = value(of: param)
         let next = SnipNumericStepper.step(current, param: param, steps: steps, intent: intent)
         guard abs(next - param.quantized(current)) > 0.0001 else { return false }
         write(next, to: param)
-        showHUD(param, intent: intent)
+        showHUD(param, intent: intent, scope: scope)
         return true
     }
 
@@ -160,76 +186,13 @@ final class SnipNumericController {
 
     // MARK: - 滚轮
 
-    /// 滚轮统一入口：返回 true 表示已消费
-    ///
-    /// 四条通路按优先级排列，与 Snipaste 的「窗口 → 工具 → 有无选中 → 指针在哪个控件上」同构：
-    /// 0. ⇧ = 整体缩放选中的图形（v2.11 同款）；⌃ = 调透明度；
-    /// 1. 选中了标注 → 改这一条；2. 有工具 → 改该工具的参数；3. 都没选 → 调放大镜倍数。
-    func handleScroll(_ event: NSEvent) -> Bool {
-        let steps = session.scrollStepper.feed(delta: scrollDelta(of: event),
-                                               hasPreciseDeltas: event.hasPreciseScrollingDeltas,
-                                               isMomentum: event.momentumPhase != [])
-        guard steps != 0 else { return false }
-        let intent = SnipNumericIntent.resolve(
-            command: event.modifierFlags.contains(.command),
-            option: event.modifierFlags.contains(.option))
-        if event.modifierFlags.contains(.shift), selectedIndex() != nil {
-            return scaleSelected(by: steps)
-        }
-        if event.modifierFlags.contains(.control) {
-            return adjust(.opacity, steps: steps, intent: .coarse)
-        }
-        if selectedIndex() != nil {
-            return adjustSelected(by: steps, intent: intent)
-        }
-        if let param = activeParam {
-            return adjust(param, steps: steps, intent: intent)
-        }
-        return adjust(.magnifierZoom, steps: steps, intent: intent)
-    }
-
     /// 滚轮增量：按系统「自然滚动」偏好归一
     ///
     /// 关掉自然滚动（鼠标党常见）时 delta 方向是反的，不归一就会出现
     /// 「向下滚变粗、向上滚变细」，与工具条上 −/+ 的方向相反。
-    private func scrollDelta(of event: NSEvent) -> CGFloat {
+    /// 放宽为 internal：分流实现（`SnipPointerRouting`）要用同一份归一
+    func scrollDelta(of event: NSEvent) -> CGFloat {
         let raw = event.scrollingDeltaY
         return event.isDirectionInvertedFromDevice ? -raw : raw
-    }
-
-    /// ⇧ + 滚轮：整体缩放选中的图形；返回是否消费了这次滚轮
-    @discardableResult
-    func scaleSelected(by steps: Int) -> Bool {
-        guard let index = selectedIndex(), let current = annotationAt(index) else { return false }
-        let (next, changed) = SnipAnnotationScaler.scaled(current, steps: steps)
-        guard changed else { return false }
-        replaceAnnotation(index, next)
-        // 缩放没有对应的单一数值：借用「线宽」这一项显示缩放后的宽度，用户关心的是「变多大」
-        showHUD(.lineWidth, intent: .coarse, overrideValue: next.boundingRect.width)
-        return true
-    }
-
-    /// 改选中的那条标注
-    ///
-    /// 文字：改它的基准字号（fontScale 是另一层临时缩放，这里不动它，
-    /// 否则连续滚轮会把两层叠在一起，用户再也回不到原大小）。
-    /// 其余图形：改它自己的线宽。
-    private func adjustSelected(by steps: Int, intent: SnipNumericIntent) -> Bool {
-        guard let index = selectedIndex(), var annotation = annotationAt(index) else { return false }
-        let isText = annotation.kind == .text
-        let param: SnipNumericParam = isText ? .fontSize : .lineWidth
-        let current = isText
-            ? (annotation.style.text.fontSize ?? max(annotation.style.lineWidth * 5, 14))
-            : annotation.style.lineWidth
-        let next = SnipNumericStepper.step(current, param: param, steps: steps, intent: intent)
-        guard abs(next - param.quantized(current)) > 0.0001 else { return false }
-        if isText {
-            annotation.style.text.fontSize = next
-        } else {
-            annotation.style.lineWidth = next
-        }
-        replaceAnnotation(index, annotation)
-        showHUD(param, intent: intent)
-        return true
     }
 }

@@ -25,8 +25,11 @@ extension SnipOverlayView {
 
     /// 收笔：文字先落字，草稿按类型提交，选中的标注取消选中；截图与已完成标注都保留
     func finishCurrentAnnotation() {
+        // 拖动还没松手时右键：把它当作「停在这儿」，不要再往下走收笔分支
+        if endAnnotationDrag(at: pointer) { return }
         if textEditor != nil {
-            commitTextEditing()
+            // 组合态（拼音还没上屏）不落字：这一下先还给输入法，右键不能把正文一起收走
+            _ = commitTextEditing()
             return
         }
         // 折线在松手后仍在草稿里（它等回车提交），右键与回车同义

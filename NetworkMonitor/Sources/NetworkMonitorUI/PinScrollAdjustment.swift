@@ -98,6 +98,46 @@ public enum PinScrollAdjustment {
         min(max(value, minimumAlpha), maximumAlpha)
     }
 
+    /// 触控板捏合每 1 单位 magnification 对应的缩放倍数增量
+    ///
+    /// 取 1.0：一次完整捏合手势的累计 magnification 约 0.2…1.5，
+    /// 按「新缩放 = 当前 × e^(本次倍数 × 本系数)」折算，一次手势约放大 22%…4.5 倍，
+    /// 与「滚轮滚十几格」的手感同一量级。
+    ///
+    /// 为什么用指数而不是「1 + 倍数」：加法因子正负不对称 —— 捏大 0.2 是 ×1.2，
+    /// 捏小 0.2 却是 ×0.8，一来一回只剩 0.96，用户来回捏十次就缩掉三成，
+    /// 表现为「捏一下就回不到原来的大小」。e^m 与 e^(-m) 严格互为倒数，
+    /// 与 SnipAnnotationScaler 的「乘法步进、来回不漂移」是同一条口径。
+    public static let pinchScalePerUnit: CGFloat = 1.0
+
+    /// 触控板捏合每 1 单位 magnification 对应的透明度增量（⌃ + 捏合）
+    ///
+    /// 透明度是加法量纲，与滚轮侧 `alphaPerPoint` 对齐：滚轮一格（±1pt）约为 0.03，
+    /// 而一次捏合手势累计约 1.0，故取 0.1 让「捏一下 ≈ 走三格」。
+    public static let pinchAlphaPerUnit: CGFloat = 0.1
+
+    /// 判定一次触控板捏合该做什么
+    ///
+    /// 与 `intent(...)` 同形，只换输入：滚轮看「点位移」，捏合看「无量纲放大倍数」。
+    /// 两条通路共用同一套闸（拖动中 / 惯性 / 阶段结束不响应）与同一组钳制，
+    /// 否则「滚轮能调、捏合能调到别的值」这种分裂迟早会出。
+    ///
+    /// - Parameter magnification: `NSEvent.magnification`（正 = 放大手势）
+    public static func pinchIntent(magnification: CGFloat,
+                                   isGestureEnded: Bool,
+                                   hasMomentum: Bool,
+                                   isControlPressed: Bool,
+                                   isDragging: Bool) -> Intent {
+        // 拖动中一律不响应：捏合与拖动可能同时发生，叠在一起就成了「一边拖一边变大」
+        guard !isDragging else { return .ignore }
+        guard !hasMomentum else { return .ignore }
+        guard !isGestureEnded else { return .ignore }
+        guard magnification.isFinite, magnification != 0 else { return .ignore }
+        return isControlPressed
+            ? .alpha(magnification * pinchAlphaPerUnit)
+            : .scale(CGFloat(exp(Double(magnification * pinchScalePerUnit))))
+    }
+
     /// 缩放钳制（0.1…10）
     public static func clampScale(_ value: CGFloat) -> CGFloat {
         min(max(value, minimumScale), maximumScale)

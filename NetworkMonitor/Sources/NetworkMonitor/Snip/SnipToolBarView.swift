@@ -120,9 +120,8 @@ final class SnipToolBarView: NSView {
     var isPanelOpen = false { didSet { if isPanelOpen != oldValue { needsDisplay = true } } }
     /// 放宽为 internal：悬停跟踪在排版扩展文件里安装与移除
     var hoverTracking: NSTrackingArea?
-    /// 数值按钮上的滚轮余量（触控板与鼠标共用归一化，见 SnipScrollStepper）
-    /// 放宽为 internal：交互扩展文件（SnipBarInteraction）的滚轮累加要读写
-    var numericScrollAccumulator = SnipScrollStepper()
+    /// 数值按钮上的手势余量（放宽为 internal：交互扩展文件 SnipBarInteraction 要读写）
+    var numericAccumulators = SnipBarNumericAccumulators()
 
     override var isFlipped: Bool { true }
 

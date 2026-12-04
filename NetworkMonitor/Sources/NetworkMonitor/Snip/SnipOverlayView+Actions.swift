@@ -69,7 +69,7 @@ extension SnipOverlayView {
         field.focusRingType = .none
         field.target = self
         field.action = #selector(commitSizeEditing)
-        field.onCancel = { [weak self] in self?.endSizeEditing(apply: false) }
+        field.onLandingKey = { [weak self] in self?.endSizeEditing(apply: false) }
         addSubview(field)
         replaceSizeEditor(field)
         window?.makeFirstResponder(field)
@@ -184,6 +184,8 @@ extension SnipOverlayView {
             drawScreenshot(in: context)
             context.restoreGState()
             drawAnnotations(in: context, clip: rect)
+            drawSelectionHighlight(in: context)
+            drawWheelHighlight(in: context)
             drawBorder(rect, in: context)
             drawHandles(rect, in: context)
             drawSizeLabel(rect)

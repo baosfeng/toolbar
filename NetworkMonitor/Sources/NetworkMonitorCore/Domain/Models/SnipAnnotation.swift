@@ -124,8 +124,6 @@ public struct SnipAnnotation: Equatable, Sendable {
     public var points: [CGPoint]
     /// 文字内容（仅 text 使用）
     public var text: String
-    /// 文字字号倍数（滚轮缩放，1 = 基准字号）
-    public var fontScale: CGFloat = 1
     /// 文字旋转弧度（⌘R 每次加 90°）
     public var rotation: CGFloat = 0
     public var style: SnipAnnotationStyle
@@ -149,13 +147,14 @@ public struct SnipAnnotation: Equatable, Sendable {
         SnipSelectionGeometry.normalize(from: start, to: end)
     }
 
-    /// 文字字号：优先用独立字号，缺失时回落旧口径「由线宽推导」，再乘缩放倍数
+    /// 文字字号：优先用独立字号，缺失时回落旧口径「由线宽推导」
     ///
-    /// fontScale 保留下来是因为「选中文字后滚轮缩放」是一个独立的临时手势，
-    /// 它与「这支笔的基准字号」是两件事：前者只作用于这一条标注，后者作用于下一笔。
+    /// 改前这里还乘过一个 `fontScale`（注释称作「选中文字后滚轮临时缩放」），
+    /// 但那套能力从未实现：生产代码零赋值、恒为 1，只在测试里被手动设成 2 验证乘法。
+    /// 指针定向之后「改这一条的字号」有了直接入口，再留一层永不生效的乘数
+    /// 只会给「为什么调了字号没变」多一个可疑点，故删除。
     public var fontSize: CGFloat {
-        let base = style.text.fontSize ?? max(style.lineWidth * 5, 14)
-        return max(base * fontScale, 1)
+        max(style.text.fontSize ?? max(style.lineWidth * 5, 14), 1)
     }
 
     /// 是否小到可以丢弃（误触）

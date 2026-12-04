@@ -25,10 +25,11 @@ func runSnipAnnotationCustomizationTests() {
     assertEqual(small.fontSize, 16, "有独立字号时按字号走，不再受线宽影响")
     assertEqual(style.lineWidth, 20, "线宽本身不被字号改动")
 
-    // fontScale 仍是临时缩放（选中后滚轮），与基准字号是两层
-    var scaled = small
-    scaled.fontScale = 2
-    assertEqual(scaled.fontSize, 32, "临时缩放叠在基准字号上")
+    // fontScale 那一层已删除：它是从未实现的死字段（生产代码零赋值，恒为 1）。
+    // 现在「调大这条文字」直接改基准字号，没有第二层乘数可叠加 ——
+    // 断言字号只由 style 决定，任何其它字段都不该再影响它。
+    let onlyStyle = SnipAnnotation(kind: .text, start: .zero, end: .zero, text: "A", style: style)
+    assertEqual(onlyStyle.fontSize, 16, "字号只由 style.text.fontSize 决定")
 
     // 夹取与步进
     assertEqual(SnipTextStyle.clampFontSize(3), 9, "下限夹到 9")

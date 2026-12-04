@@ -19,11 +19,13 @@ extension SnipNumericController {
     /// 否则每格滚轮都重新入场，用户看到的是持续闪动而不是一个稳定的读数。
     func showHUD(_ param: SnipNumericParam,
                  intent: SnipNumericIntent,
-                 overrideValue: CGFloat? = nil) {
+                 overrideValue: CGFloat? = nil,
+                 scope: SnipNumericHUD.Scope = .current) {
         guard let host = hostView() else { return }
         let entry = SnipNumericHUD.Entry(param: param,
                                          value: overrideValue ?? value(of: param),
-                                         intent: intent)
+                                         intent: intent,
+                                         scope: scope)
         let view: SnipNumericHUDView
         if let existing = hud {
             view = existing
@@ -105,7 +107,7 @@ extension SnipNumericController {
         field.setAccessibilityLabel(param.displayName + "精确输入")
         field.target = self
         field.action = #selector(commitEditingFromField(_:))
-        field.onCancel = { [weak self] in self?.endEditing(apply: false) }
+        field.onLandingKey = { [weak self] in self?.endEditing(apply: false) }
         session.editingParam = param
         parent.addSubview(field)
         parent.replaceSizeEditor(field)
