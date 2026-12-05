@@ -174,6 +174,8 @@ main.swift → AppDelegate → AppCoordinator（组合根，唯一允许 new 具
 - 断言失败**累计**、跑完由 `TestAssertions.finish()` 统一 `exit(1)`：一次能看到全部 ❌；`guard … else { exit(1) }` 这类前置条件失败仍然即停
 - 数据库测试用 `db.initializeInMemory()`；协议可 mock（如 `RecordingHandler` 测 dispatcher）
 - 提交前必须 `swift run --disable-sandbox --build-system native TestRunner` 全绿
+- **改完先过语法自检再整包构建**：`bash NetworkMonitor/Scripts/syntax-check.sh`（默认扫工作区改过的 .swift，单文件约 0.2s）。历史 402 次构建失败里 64 次是纯语法错（多括号 / 一行两条语句 / 字符串没闭合），整包构建要连带重编依赖 target，`swiftc -parse` 在 0.2s 就能拦下
+- **新建 worktree / 分支目录开工前先预热构建缓存**：`bash NetworkMonitor/Scripts/warm-build-cache.sh`（把主仓 `.build` 经 APFS clone 复制过去，918MB 约 1~2s；冷构建 76.5s → 预热后增量 2.5s）。多个 worktree 并行时不做这一步，几个 `swift build` 互相抢 CPU 会把单次等待拉到十几分钟
 
 ## 提交纪律
 
