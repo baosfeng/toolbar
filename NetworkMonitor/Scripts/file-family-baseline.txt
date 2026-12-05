@@ -1,7 +1,7 @@
-CLI/OffscreenPageRenderer 409 3
-Clipboard/ClipboardCardFlowView 513 5
+CLI/OffscreenPageRenderer 414 3
+Clipboard/ClipboardCardFlowView 503 5
 Clipboard/ClipboardCardView 841 6
-Clipboard/ClipboardPanelController 678 8
+Clipboard/ClipboardPanelController 668 8
 Clipboard/ClipboardPanelView 567 3
 Discovery/UdpDiscoveryService 425 2
 DrawnUI/DrawnRowList 489 2
@@ -24,11 +24,12 @@ NetworkMonitorFeatureBilling/BillingMonitor 615 5
 NetworkMonitorFeatureClipboard/PasteboardWatcher 466 3
 NetworkMonitorFeatureSmoothScroll/ScrollSmoothingEngine 507 3
 NetworkMonitorFeatureSystemMetrics/SystemMonitor 404 2
-Numeric/SnipNumericController 369 2
+Numeric/SnipNumericController 334 2
+Permissions/SystemPermissionCenter 308 2
 Pin/PinWindow 422 3
 Service/TransferService 1395 8
 Settings/SettingsAboutPane 343 2
-Settings/SettingsCapturePane 711 4
+Settings/SettingsCapturePane 672 4
 Settings/SettingsClipboardPane 607 4
 Settings/SettingsGeneralPane 308 2
 Settings/SettingsNotificationPane 378 2
@@ -38,8 +39,8 @@ Settings/SettingsTokenPane 308 2
 Settings/SettingsTransferPane 413 3
 Settings/SettingsWindow 472 2
 Snip/SnipController 1305 7
-Snip/SnipOverlayView 1357 7
-Snip/SnipToolBarView 449 3
+Snip/SnipOverlayView 1352 7
+Snip/SnipToolBarView 448 3
 TestRunner/TestSuites 403 8
 Token/TokenDerive 705 4
 Transfer/TransferController 383 2

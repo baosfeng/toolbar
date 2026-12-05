@@ -118,6 +118,11 @@ struct OffscreenCanvas {
     }
 
     /// 单块画布（菜单面板用）
+    ///
+    /// `@MainActor`：构造时要读 `NSView.bounds`，而 bounds 是主线程隔离的属性；
+    /// 少了这一行增量构建会报「main actor-isolated property 'bounds' can not be
+    /// referenced from a nonisolated context」，CI 的告警判据直接判红。
+    @MainActor
     init(view: NSView, size: NSSize, finish: @escaping () -> Void) {
         self.init(pieces: [Piece(view: view, sourceRect: view.bounds,
                                  destination: NSRect(origin: .zero, size: size))],

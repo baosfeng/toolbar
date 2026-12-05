@@ -67,13 +67,23 @@ private func testEventName() {
                 "系统指标新样本事件名（服务层与面板共用的唯一契约）")
     // 慢节拍标记走 userInfo，键名同样是跨模块契约
     // 通知在主线程同步派发：在闭包里直接断言，不需要等待
-    var seen: [Bool?] = []
+    let seen = SlowSampleSink()
     let token = NotificationCenter.default.addObserver(forName: AppEvents.systemMetricsChanged,
                                                        object: nil, queue: nil) { note in
-        seen.append(note.userInfo?[AppEvents.systemMetricsSlowSampleKey] as? Bool)
+        seen.values.append(note.userInfo?[AppEvents.systemMetricsSlowSampleKey] as? Bool)
     }
     AppEvents.postSystemMetricsChanged(isSlowSample: true)
     AppEvents.postSystemMetricsChanged(isSlowSample: false)
     NotificationCenter.default.removeObserver(token)
-    assertEqual(seen, [true, false], "事件携带本帧是否慢节拍（进程榜等慢档指标据此补齐）")
+    assertEqual(seen.values, [true, false], "事件携带本帧是否慢节拍（进程榜等慢档指标据此补齐）")
+}
+
+// MARK: - 测试用盒子
+
+/// `NotificationCenter.addObserver` 的回调在 Swift 6 里是 `@Sendable`，
+/// 直接在闭包里改局部 `var` 会报「mutation of captured var 'seen' in concurrently-executing code」。
+/// 实际派发是同步的（`AppEvents.postSystemMetricsChanged` 在调用线程上投递），
+/// 这里用显式 `@unchecked Sendable` 的盒子承接，与 TestRunner 其它用例口径一致。
+private final class SlowSampleSink: @unchecked Sendable {
+    var values: [Bool?] = []
 }
