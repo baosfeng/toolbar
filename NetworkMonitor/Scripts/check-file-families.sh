@@ -14,6 +14,10 @@
 #   bash NetworkMonitor/Scripts/check-file-families.sh          # 全绿 exit 0
 #   bash NetworkMonitor/Scripts/check-file-families.sh --report # 只打印各族合计
 #   bash NetworkMonitor/Scripts/check-file-families.sh --update # 按当前值重写基线
+#
+# 性能：改造前每个族都重新 find 一遍整棵 Sources 树、再对每个文件起一次 awk，
+# 46 个族 ≈ 36s；门禁又在每次提交前都要跑。现在整棵树只遍历一次、只起 2 个进程，
+# 输出与退出码逐字不变（对比基线见提交说明）。
 
 set -euo pipefail
 
@@ -37,33 +41,51 @@ if [ ! -d "$SOURCES_DIR" ]; then
     exit 1
 fi
 
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+
+file_list="$work_dir/files"
+line_tsv="$work_dir/lines.tsv"
+
+find "$SOURCES_DIR" -type f -name "*.swift" -print0 | sort -z > "$file_list"
+xargs -0 awk 'FNR == 1 { if (NR > 1) printf "%d\t%s\n", count, previous; previous = FILENAME; count = 0 } { count++ } END { if (NR > 0) printf "%d\t%s\n", count, previous }' \
+    < "$file_list" > "$line_tsv" 2>/dev/null || true
+
 # 族名 = target 目录 + 文件名第一段（遇到 + 或 . 截断）
 # 带上 target 是必须的：不同 target 里同名的 main.swift（App / TestRunner / nmcli）是不同的东西，
 # 聚成一族会让「往 TestRunner 加一条测试用例」被判成「App 的 main 变大了」。
+#
+# 与旧实现的等价性：旧实现按「目录名」全树找同名目录再取同名文件，等于把所有同名目录合并
+# 后匹配 <族名>.swift / <族名>+*.swift。这里按文件父目录聚合、只统计文件名全等或以「族名+」
+# 开头的文件，结果一致（含「点号后缀文件只产生族键、不贡献行数」这条边角口径）。
 compute_families() {
-    # 输出：<target/族名> <合计行数> <文件数>
-    find "$SOURCES_DIR" -type f -name "*.swift" -print0 \
-        | while IFS= read -r -d "" file; do
-            target=$(basename "$(dirname "$file")")
-            base=$(basename "$file" .swift)
-            family="${base%%+*}"
-            family="${family%%.*}"
-            printf "%s/%s\n" "$target" "$family"
-        done \
-        | sort -u \
-        | while IFS= read -r key; do
-            target="${key%%/*}"
-            family="${key##*/}"
-            [ -z "$family" ] && continue
-            matched=$(find "$SOURCES_DIR" -type d -name "$target" -exec find {} -maxdepth 1 -type f \( -name "${family}.swift" -o -name "${family}+*.swift" \) \; )
-            [ -z "$matched" ] && continue
-            lines=$(printf "%s\n" "$matched" | xargs -I{} awk "END { print NR }" {} 2>/dev/null | awk "{s+=\$1} END {print s+0}")
-            files=$(printf "%s\n" "$matched" | wc -l | tr -d " ")
-            if [ "${lines:-0}" -ge "$MIN_FAMILY_LINES" ] && [ "${files:-0}" -gt 1 ]; then
-                printf "%s %s %s\n" "$key" "$lines" "$files"
-            fi
-        done \
-        | sort
+    awk -F '\t' -v minLines="$MIN_FAMILY_LINES" '
+        {
+            lineCount = $1
+            path = $2
+            pieces = split(path, segments, "/")
+            target = segments[pieces - 1]
+            name = segments[pieces]
+            sub(/\.swift$/, "", name)
+            family = name
+            cut = index(family, "+"); if (cut > 0) family = substr(family, 1, cut - 1)
+            cut = index(family, "."); if (cut > 0) family = substr(family, 1, cut - 1)
+            if (family == "") next
+            key = target "/" family
+            seen[key] = 1
+            if (name == family || index(name, family "+") == 1) {
+                familyLines[key] += lineCount
+                familyFiles[key] += 1
+            }
+        }
+        END {
+            for (key in seen) {
+                if (familyFiles[key] > 1 && familyLines[key] >= minLines) {
+                    printf "%s %d %d\n", key, familyLines[key], familyFiles[key]
+                }
+            }
+        }
+    ' "$line_tsv" | sort
 }
 
 current=$(compute_families)
