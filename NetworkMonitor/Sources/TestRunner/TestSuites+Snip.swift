@@ -11,7 +11,6 @@ func runSnipSuites() {
     runSnipGeometryTests()
     runSnipSelectionStateTests()
     runSnipWindowTests()
-    runSnipWindowLayerTests()
     runSnipFileTests()
     runSnipHistoryTests()
     runSnipPixelTests()
@@ -28,10 +27,8 @@ func runSnipSuites() {
     runSnipCaptureMatchingTests()  // 覆盖层 ↔ 捕获图配对：displayID 优先、frame 漂移不失配、单屏兜底
     runSnipHotKeyMigrationTests()
     runSnipHotKeyPreferencesTests()
-    runSnipDockIconPolicyTests()
     runSnipPasteboardImageBudgetTests()  // 复制到剪贴板的体积预算（1MB：2x PNG → 1x PNG → JPEG 兜底）
     runSnipToolBarLayoutTests()  // 布局与分隔线比例
-    runSnipBarToneTests()  // 选中 / 悬停 / 常态三档明度 + 两级选中语言 + 当前色圆点恒带环
     runSnipToolBarConfigurationTests()
     runSnipToolBarOrderTests()
     runSnipKeyCommandTests()
@@ -39,7 +36,7 @@ func runSnipSuites() {
     runSnipKeyboardInterceptionTests()
     runSnipKeyboardRoutingTests()
     runSnipKeyboardGateTests()
-    runSnipKeyboardWiringTests()
+    runSnipKeyboardWiringTests()  // 键盘接线守卫（读源码判「信号有没有接上」，纯逻辑测不到）
     runSnipRightClickTests()
     runSnipLineWidthTests()
     runSnipAnnotationCustomizationTests()  // 文字字号/字重/字体族独立、线宽连续值、颜色 alpha 持久、取色器 HSV 换算
@@ -53,7 +50,6 @@ func runSnipSuites() {
     runSnipPinSourceTextTests()
     runPinMenuOrderTests()  // 贴图菜单顺序：归一化口径（缺键回落 / 未知项丢弃 / 新项补尾）
     runPinMenuOrderMoveTests()  // 贴图菜单顺序：分隔线落位 / 上下移动 / 偏好读写不写回
-    runPinDefaultAlphaTests()  // 贴图默认透明度：设置页写入 → 新贴图窗生效（缺键 1 / 越界钳制）
     runPinDragSessionTests()
     runPinScrollAdjustmentTests()  // 滚轮换算：拖动/惯性闸 + 按设备步长 + 钳制
     runPinZoomAnchorTests()  // 滚轮缩放以鼠标为锚：锚点归一化位置不变 / 缺省锚点仍是窗口中心

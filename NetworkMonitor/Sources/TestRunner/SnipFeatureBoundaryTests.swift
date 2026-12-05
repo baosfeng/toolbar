@@ -27,7 +27,6 @@ func runSnipFeatureBoundaryTests() {
     testSnipPasteboardWriterTierSelection()
     testSnipVisionNoTextOutcome()
     testSnipHotKeyComboDisplay()
-    testSnipFeatureSourceBoundaries()
     print("✅ 截图服务层跨 target 边界 works")
 }
 

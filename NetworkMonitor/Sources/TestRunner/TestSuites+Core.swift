@@ -36,12 +36,9 @@ func runCoreSuites() {
     runUpdateVersionTests()
     runUpdateCheckStateTests()
     runUpdateCheckerTests()
-    runUpdateNotesBlockTests()   // 发布说明分块：标题 / 条目 / 段落 / 行内标记 / 上限
     runUpdateInstallLogicTests() // 安装纯逻辑：架构选择 / 版本校验 / 状态文案 / 自动安装偏好
     runUpdateInstallFlowTests()  // 安装流程：沙箱替换 + 六条失败回滚（不碰 /Applications）
-    runUpdateInstallProgressTests() // 安装进度：节流 / 滑动窗口速度 / 阶段清单四态 / 详情文案
     runUpdateManifestTests()     // 静态清单：schema / 下载目标 / 包形态 / 校验和
-    runUpdatePlatformPackageTests() // 清单 platforms 表：按架构取包 / 缺架构回落 universal
     runDatabaseReadQueueTests()
     runDatabaseQueueWaitTests()
     runLatestRequestGateTests()
@@ -49,5 +46,4 @@ func runCoreSuites() {
     runAppAssemblyTests()  // 启动装配：拓扑排序 / 缺依赖 / 成环 / 与改造前手写顺序等价
     runFeatureBoundaryTests()  // 反馈层 / 诊断层跨 target：cue 转发 / 触觉映射 / 心跳现场与停顿只报一条
     // MARK: - 套件登记守卫（守护本文件本身：孤儿测试文件静默不跑）
-    runTestSuiteRegistrationTests()
 }

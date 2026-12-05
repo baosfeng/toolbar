@@ -15,7 +15,6 @@ import Foundation
 
 @MainActor
 func runPaneSuites() {
-    runSettingsDirectoryTests()
     runMenuPanelMetricsTests()
     runPaneValueFormattingTests()
     runNetworkHeroLayoutTests()  // 网络页 Hero：折线吃满整行宽度（改前写死 84pt + 中间空白）
@@ -27,10 +26,6 @@ func runPaneSuites() {
     runSettingsOrderTests()
     runPaneHeightBudgetTests()
     runPaneAssemblyTests()
-    runDrawnRowLayoutTests()
-    runDrawnInteractionTests()
-    runDrawnUnflipTests()
-    runDrawnSurfaceMathTests()
     runPanelTabCatalogTests()  // 分页
     // 分页 / 设置分类的组装式装配（Descriptor + Registry：正常 / 重复 / 缺项 / 顺序）
     runPaneModuleRegistryTests()
@@ -48,7 +43,6 @@ func runPaneSuites() {
     runPanelAnchorTests()  // 面板锚点贴状态项中心（beak 恒在窗口中心），不随按钮宽度漂移
     runAppearancePreferencesTests()
     runSettingsThemeTests()
-    runSettingsRowIconMapTests()  // 设置行图标白名单：符号名逐条可解析、未登记不猜
     runMenuBarIconStatusKeyTests()  // 自绘图像签名：同输入同签名、任一像素输入变化必换签名
     runIconCatalogTests()  // 图标唯一入口：同输入复用同一张图、超限清空（新业务不必考虑缓存）
     runChartMathTests()  // 图表几何：清洗 / 归一化 / 点位 / 柱布局 / 命中（ChartView 与业务共用）

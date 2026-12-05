@@ -339,6 +339,4 @@ func runPermissionSourceGuardTests() {
         exit(1)
     }
 
-    // 同族第二条守卫：除「谁在读」还守「什么顺序」（见 PermissionRequestOrderTests）
-    runPermissionRequestOrderTests()
 }

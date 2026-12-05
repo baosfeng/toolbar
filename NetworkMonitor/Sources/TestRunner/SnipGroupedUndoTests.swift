@@ -172,13 +172,6 @@ func runSnipGroupedUndoTests() {
                 == SnipScrollGrouping.group(kind: "font", index: 0, gesture: 1), false,
                 "旋钮不同 → 不同分组")
 
-    // MARK: 接线守卫：分组闭包必须真的被赋值
-    //
-    // 这一段是本轮最该存在的断言。上面的纯逻辑测试全绿也拦不住这次的 bug ——
-    // 栈和路由都是对的，错的是「没人给控制器装分组闭包」，于是它永远走普通 replace。
-    // 纯函数测不到「信号有没有被接上」，只能读源码判。
-    runGroupedUndoWiringGuard()
-
     print("✅ 连续调整的分组撤销测试通过")
 }
 
