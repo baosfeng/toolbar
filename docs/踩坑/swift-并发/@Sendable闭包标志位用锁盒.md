@@ -2,7 +2,7 @@
 
 ## 问题描述
 
-测试里在 `@Sendable` 回调闭包中写外层的 `var received` 标志位，Swift 6 严格并发报 `mutation of captured var 'received' in concurrently-executing code`。本轮清零的 43 条编译告警里有 6 条属于这一类（`CoreConfigTests` 4 条、`ClipboardThumbnailGateTests` 2 条，清单见 [编译警告清单](../../调研/编译警告清单.md)）。
+测试里在 `@Sendable` 回调闭包中写外层的 `var received` 标志位，Swift 6 严格并发报 `mutation of captured var 'received' in concurrently-executing code`。本轮清零的 43 条编译告警里有 6 条属于这一类（`CoreConfigTests` 4 条、`ClipboardThumbnailGateTests` 2 条，清单见 `AGENTS.md`「构建与发布」行的告警判据）。
 
 改成 `nonisolated(unsafe) var` 只是把检查关掉：断言线程与回调线程仍是无保护读写，测试会在负载高时随机红。
 
