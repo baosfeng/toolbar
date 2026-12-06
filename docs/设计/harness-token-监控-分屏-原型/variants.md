@@ -1,7 +1,7 @@
 # Token tab · 4 屏原型（A / B 两版）
 
 > **历史文档（改造前）**：本文是 4 屏（概览 / 用量 / 缓存 / 排行）时期的分屏原型记录，屏数、区块归属与高度均已过期。
-> 现行结构是 2 屏（总览 / 分布）+ 4 个面板内二级页，见 [Token tab 分屏设计](../harness-token-监控-分屏-设计规格.md) 与 `NetworkMonitor/Sources/NetworkMonitorUI/Token/TokenScreen.swift`；
+> 现行结构是 2 屏（总览 / 分布）+ 4 个面板内二级页，见 [Token 页设计规格](../Token页-设计规格.md) 与 `NetworkMonitor/Sources/NetworkMonitorUI/Token/TokenScreen.swift`；
 > 改造依据与取证见 `.open-design/token-ia-r1/`。下文保留原样作为演进证据。
 
 - 产物：`.open-design/harness-token-screens/screens.html`（单文件，1313 行，无外部依赖）

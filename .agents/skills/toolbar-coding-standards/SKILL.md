@@ -159,7 +159,7 @@ main.swift → AppDelegate → AppCoordinator（组合根，唯一允许 new 具
 - 分页的装配与释放由容器负责，页面不写 `removeFromSuperview`
 - 新增组件配 `NM_DRAWN_PROBE` 离屏样例（`Debug/DrawnUIProbe.swift`）与纯逻辑断言
 
-设计说明与实测数据见 [自绘组件库](../../../docs/设计/自绘组件库.md)、[图标入口与内存纪律](../../../docs/设计/基础设施-图标与内存.md)。
+设计说明与实测数据见 [UI 基础设施](../../../docs/设计/自绘组件库.md)（自绘组件 / 图标入口与内存纪律 / 图表 / 装配）。
 
 ## 七、构建、测试与门禁
 
