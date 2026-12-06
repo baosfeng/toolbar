@@ -12,14 +12,15 @@
 
 ```bash
 cd NetworkMonitor
-swift run --disable-sandbox TestRunner   # 全部测试通过
-swift build --disable-sandbox            # 无 error
+swift run --disable-sandbox --build-system native TestRunner   # 全部测试通过
+swift build --disable-sandbox --build-system native             # 无 error
 ```
 
-也可以直接跑 CI 里的同一套检查：
+提交前在仓库根跑两个门禁（与 CI 同一套）：
 
 ```bash
-bash NetworkMonitor/Scripts/check-file-size.sh
+bash NetworkMonitor/Scripts/check-file-size.sh      # 单文件 500 行 / 15360 字节
+bash NetworkMonitor/Scripts/check-file-families.sh  # 同族合计只降不升
 ```
 
 ## 提交前自查
@@ -32,9 +33,7 @@ bash NetworkMonitor/Scripts/check-file-size.sh
 
 ## 代码与文档规范
 
-- 编码规范：[.agents/skills/toolbar-coding-standards/SKILL.md](.agents/skills/toolbar-coding-standards/SKILL.md)
-- 提交规范：[docs/开发指南/提交规范.md](docs/开发指南/提交规范.md)
-- 文档规范：[docs/开发指南/文档规范.md](docs/开发指南/文档规范.md)
+- 编码 / 提交 / 文档规范都在一处：[.agents/skills/toolbar-coding-standards/SKILL.md](.agents/skills/toolbar-coding-standards/SKILL.md)
 - 文档导航：[docs/索引.md](docs/索引.md)
 
 ## 提交 PR

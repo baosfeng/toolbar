@@ -47,7 +47,7 @@
 
 **设计**：
 1. 卡片 hover 态：描边加粗 + 底色微提亮（不改尺寸、不改布局、不缩放）。这是本项保留下来的部分。
-2. 早期设计里悬停 `0.45s` 会弹一个全文浮层（`.hudWindow` 材质、圆角 12、宽 `280pt`、最多 9 行）。该方案已由**面板底部常驻详情区**取代：完整正文与元信息改在面板自己的四段几何里常驻显示（见[剪贴板底部详情区](剪贴板底部详情区.md)），鼠标怎么移都不会留下收不掉的浮层，面板高度也不随选中项跳动。历史说明保留在此，浮层实现已删除。
+2. 早期设计里悬停 `0.45s` 会弹一个全文浮层（`.hudWindow` 材质、圆角 12、宽 `280pt`、最多 9 行）。该方案已由**面板底部常驻详情区**取代：完整正文与元信息改在面板自己的四段几何里常驻显示（见[剪贴板底部详情区](../设计/剪贴板底部详情区.md)），鼠标怎么移都不会留下收不掉的浮层，面板高度也不随选中项跳动。历史说明保留在此，浮层实现已删除。
 3. 详情区高度恒定、超长在内部滚动；读屏整块按 group 上报一个元素。
 
 ### A4 首次引导与快捷键帮助（P2，面板 UI + 偏好接线）
@@ -147,7 +147,7 @@
 |---|---|---|
 | A1 文件条目分类聚合摘要 | `NetworkMonitorCore/Infrastructure/Clipboard/ClipboardFileSummary.swift`、`NetworkMonitor/Clipboard/PasteboardWatcher.swift`、`TestRunner/ClipboardFileSummaryTests.swift` | 纯函数 `summarize(paths:)` 与带回落文本的 `summarize(paths:fallbackText:)`；采集只改 `preview` 生成处，`text` 列仍存原始路径 |
 | A2 缩略图多级兜底 + 失败可重试 | `NetworkMonitorCore/Infrastructure/Clipboard/ClipboardThumbnailRetryPolicy.swift`、`NetworkMonitor/Clipboard/ClipboardThumbnailLoader.swift`、`NetworkMonitorCore/Infrastructure/Clipboard/ClipboardThumbnailLoadGate.swift`、`NetworkMonitorCore/Infrastructure/Clipboard/ClipboardImageDecoder.swift`、`TestRunner/ClipboardThumbnailRetryPolicyTests.swift` | 策略负责冷却 30s 与上限 3 次；闸门只留并发 3 + 在途去重；解码在 ImageIO 之后接 `NSBitmapImageRep` → `thumbnail(from: CGImage)` 兜底，再退回原图直读 |
-| A3 卡片悬停（全文浮层已删除） | `NetworkMonitor/Clipboard/ClipboardCardView.swift`、`NetworkMonitor/Clipboard/ClipboardCardFlowView.swift`；替代落点 `NetworkMonitorUI/ClipboardPanelLayout.swift`、`NetworkMonitorUI/ClipboardDetailStrip.swift`、`NetworkMonitor/Clipboard/ClipboardDetailStripView.swift` | hover 走 trackingArea，只保留提亮 + 描边；完整内容改由面板底部的常驻详情区显示，四段几何与高度恒定口径见[剪贴板底部详情区](剪贴板底部详情区.md) |
+| A3 卡片悬停（全文浮层已删除） | `NetworkMonitor/Clipboard/ClipboardCardView.swift`、`NetworkMonitor/Clipboard/ClipboardCardFlowView.swift`；替代落点 `NetworkMonitorUI/ClipboardPanelLayout.swift`、`NetworkMonitorUI/ClipboardDetailStrip.swift`、`NetworkMonitor/Clipboard/ClipboardDetailStripView.swift` | hover 走 trackingArea，只保留提亮 + 描边；完整内容改由面板底部的常驻详情区显示，四段几何与高度恒定口径见[剪贴板底部详情区](../设计/剪贴板底部详情区.md) |
 | A4 首次引导与快捷键帮助 | `NetworkMonitor/Clipboard/ClipboardPanelOverlays.swift`、`NetworkMonitor/Clipboard/ClipboardPanelSupport.swift`、`NetworkMonitor/Clipboard/ClipboardPanelController+Stack.swift`、`NetworkMonitor/Clipboard/ClipboardPreferences.swift`、`NetworkMonitor/Debug/SnapshotClipboardGuide.swift` | 引导态判定与一次性标记接线在控制器（库里有数据即视为已引导）；12 条键位是纯数据，界面与读屏共用一份；当时的离屏取证入口 `NM_SNAPSHOT_CLIPBOARD_GUIDE`（`Debug/SnapshotClipboardGuide.swift`）已随探针删除，现按 `nmcli page shot --target clipboard` 看引导态 |
 | B1 统一动效基础设施 | `NetworkMonitorDesign/MotionKit.swift` | 时长令牌与 `TransferMotion` 同口径；跟随「减弱动态效果」，关闭时所有方法直接落终态 |
 | B2 面板与卡片动效接线 | `NetworkMonitor/Clipboard/ClipboardCardFlowView+Motion.swift`、`NetworkMonitor/Clipboard/ClipboardCardView.swift`、`NetworkMonitor/Clipboard/ClipboardPanelController.swift` | 卡片进场前 12 张错峰、选中与 hover 走 `crossFade`、收藏星与栈角标 `popIn`、删除 0.15s 缩小淡出；面板展开收起见下方偏差 |

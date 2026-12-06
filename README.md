@@ -223,7 +223,7 @@ docs/                      # 设计规格、调研、踩坑记录
 
 ## 贡献
 
-- 提交前先读[构建与测试](docs/开发指南/构建与测试.md)与[提交规范](docs/开发指南/提交规范.md)
+- 提交前先读[项目规范 skill](.agents/skills/toolbar-coding-standards/SKILL.md)：编码 / 构建 / 测试 / 提交 / 文档纪律只在那里定义一份
 - 编码规范见 [.agents/skills/toolbar-coding-standards](.agents/skills/toolbar-coding-standards/SKILL.md)，文档导航见 [docs/索引.md](docs/索引.md)
 
 ## 许可证

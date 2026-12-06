@@ -82,7 +82,7 @@
 
 - 每个里程碑结束：swift build --disable-sandbox --build-system native + TestRunner 全绿 + check-file-size.sh + 手动冒烟（多屏 / Retina / 全屏 App）。
 - 构建与全量测试是**独占资源**，同一时刻只允许一个执行者跑。
-- 每里程碑一个提交，提交前按 docs/开发指南/提交规范.md。
+- 每里程碑一个提交，提交前按项目规范 skill §九「提交纪律」。
 - 里程碑交付即验收：产物可装、可点、可截图取证（复用 Debug/MenuPanelSnapshot.swift 的离屏渲染套路）。
 
 ## 七、实施状态（2026-10-24）

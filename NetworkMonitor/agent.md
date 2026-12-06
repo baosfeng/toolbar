@@ -1,71 +1,8 @@
 # Agent Instructions
 
-## 工作流程
-
-每次完成功能修改后，在仓库根目录按以下顺序执行：
-
-### 第 1 步：运行测试
-
-```bash
-cd NetworkMonitor && swift run --disable-sandbox TestRunner
-```
-
-所有测试通过（显示 `🎉 所有测试通过！`）后才能继续。有失败则先修复代码。
-
-### 第 2 步：编译验证
-
-```bash
-cd NetworkMonitor && swift build --disable-sandbox
-```
-
-确保无 error。
-
-### 第 3 步：打包为 .app
-
-```bash
-cd NetworkMonitor
-
-APP_PATH="./dist/一览.app"
-
-# 首次创建 .app 目录结构，后续只替换可执行文件（保持 inode 不变）
-if [ ! -d "${APP_PATH}" ]; then
-    mkdir -p "${APP_PATH}/Contents/MacOS"
-    cat > "${APP_PATH}/Contents/Info.plist" << 'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleExecutable</key>
-    <string>一览</string>
-    <key>CFBundleIdentifier</key>
-    <string>com.example.NetworkMonitor</string>
-    <key>CFBundleName</key>
-    <string>一览</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
-    <key>LSUIElement</key>
-    <true/>
-</dict>
-</plist>
-EOF
-fi
-
-# 只替换可执行文件，不删 .app 目录
-# 包内可执行名是「一览」：构建产物仍叫 NetworkMonitor（SwiftPM target 名不变），拷贝时改名
-cp .build/debug/NetworkMonitor "${APP_PATH}/Contents/MacOS/一览"
-```
-
-不要生成 .dmg 文件。**不要用 codesign 签名**，签名会导致 app 无法打开。
-
-## 提交规范
-
-提交信息使用中文，格式：`<type>: <描述>`
-
-- `feat:` — 新功能
-- `refactor:` — 重构
-- `fix:` — 修复 bug
-- `chore:` — 杂项
+> 本文件是历史遗留的指令页，内容已漂移（旧的手工拼 .app 步骤、旧 bundle id、旧签名建议）。**以仓库根的项目规范 skill 为唯一依据**：
+>
+> - 编码 / 架构 / 文件与门禁阈值 / 构建测试命令 / 提交与文档纪律：[../.agents/skills/toolbar-coding-standards/SKILL.md](../.agents/skills/toolbar-coding-standards/SKILL.md)
+> - 打包用 `./Scripts/build-app.sh`（自动杀旧进程、复制到 /Applications、启动），不手工拼 .app
+> - 构建与发版细节：[../docs/开发指南/构建与测试.md](../docs/开发指南/构建与测试.md)
+> - 仓库入口：[../AGENTS.md](../AGENTS.md)、文档导航 [../docs/索引.md](../docs/索引.md)
