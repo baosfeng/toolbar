@@ -30,7 +30,12 @@ extension PinWindow {
             // （贴图窗内没有可缩放容器，传出去只会让惯性帧继续跑）
             return
         case .alpha(let delta):
-            setAlpha(PinScrollAdjustment.alpha(from: alphaValue, delta: delta))
+            // 移动后冷却：与滚轮同一道闸（PinAlphaGate），两条手势不能一条有闸一条没有
+            guard allowsGestureAlphaChange else {
+                AppContext.shared.logger.debug("贴图移动后冷却中，本次 ⌃+捏合不改透明度（delta=\(delta)）")
+                return
+            }
+            setAlpha(PinScrollAdjustment.alpha(from: alphaValue, delta: delta), source: "⌃+捏合")
         case .scale(let factor):
             setScale(PinScrollAdjustment.scale(from: currentScale, factor: factor),
                      anchor: NSEvent.mouseLocation)

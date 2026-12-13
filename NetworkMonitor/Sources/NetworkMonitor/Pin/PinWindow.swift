@@ -55,6 +55,14 @@ final class PinWindow: NSPanel {
     /// 跨文件时 private(set) 的 setter 不可达，故整个属性放宽为 internal（只此一处写入）。
     var isDraggingWindow = false
 
+    /// 窗口最近一次真的被移动的时间（`Date.timeIntervalSinceReferenceDate` 口径）
+    ///
+    /// 为什么不用上面的拖动会话当唯一判据：`isDraggingWindow` 只由 `PinContentView.mouseDown` 置位，
+    /// 系统级拖动（触控板三指拖移 / 辅助功能拖移 / 拖到别的 App 上松手）根本不投递 mouseDown，
+    /// 那时滚动与捏合事件照样落在窗口上，⌃ 一并在按就会把透明度一路调低。
+    /// `didMove` 是「窗口真的动过」的唯一可靠信号，且不关心是谁发起的。
+    private(set) var lastMoveAt: TimeInterval?
+    private var moveObserver: NSObjectProtocol?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -104,6 +112,16 @@ final class PinWindow: NSPanel {
         contentView = container
         // 首帧就把棋盘底的显隐算好：透明图 + 开关打开时一出现就能看清哪里是透明区
         refreshBoardVisibility()
+        // 透明度准入闸的输入：窗口每移动一次就记一次时间（PinAlphaGate 据此进冷却）
+        moveObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didMoveNotification, object: self, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.lastMoveAt = Date.timeIntervalSinceReferenceDate }
+            }
+    }
+
+    // isolated deinit：注销观察者必须在主线程，与 SettingsWindow / PasteboardWatcher 同一写法
+    isolated deinit {
+        if let moveObserver { NotificationCenter.default.removeObserver(moveObserver) }
     }
 
     // MARK: - 键盘
@@ -160,7 +178,7 @@ final class PinWindow: NSPanel {
     /// 中键是「恢复满不透明」的临时动作，回落默认值会让设过 0.5 的用户再也回不到 100%。
     func resetSizeAndAlpha() {
         isThumbnail = false
-        setAlpha(1)
+        setAlpha(1, source: "中键重置")
         setScale(1)
     }
 

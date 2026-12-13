@@ -26,7 +26,7 @@ NetworkMonitorFeatureSmoothScroll/ScrollSmoothingEngine 507 3
 NetworkMonitorFeatureSystemMetrics/SystemMonitor 404 2
 Numeric/SnipNumericController 334 2
 Permissions/SystemPermissionCenter 308 2
-Pin/PinWindow 422 3
+Pin/PinWindow 473 3
 Service/TransferService 1395 8
 Settings/SettingsAboutPane 343 2
 Settings/SettingsCapturePane 672 4
@@ -41,6 +41,6 @@ Settings/SettingsWindow 472 2
 Snip/SnipController 1305 7
 Snip/SnipOverlayView 1352 7
 Snip/SnipToolBarView 448 3
-TestRunner/TestSuites 384 8
+TestRunner/TestSuites 385 8
 Token/TokenDerive 705 4
 Transfer/TransferController 383 2

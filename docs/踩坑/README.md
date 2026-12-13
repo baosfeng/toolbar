@@ -66,6 +66,7 @@
 - [自签名 App 读钥匙串会卡死](运行时/自签名App读钥匙串卡死.md) — 签名身份每次重建都变 → ACL 弹框阻塞主线程；启用钥匙串的前置条件是 designated requirement 不含 cdhash
 - [OSLog 的 public 字段全本机可读](运行时/OSLog的public字段全本机可读.md) — 日志写路径 / PIN / 凭据等于广播，进日志前必须过 `LogRedaction`
 - [停用态实例保存凭据被丢弃](运行时/停用态实例保存凭据被丢弃.md) — 额度 provider 默认关闭、`states` 只装已启用实例，旧 `saveCredential` 先拦状态表命中再写存储 → 「先填 Key 再开开关」时凭据被静默丢弃（表现：填了 Key 仍显示未配置、开关置灰）；绕法是先落存储再按有无状态分流
+- [贴图「移动之后越来越淡」](运行时/贴图移动后变淡.md) — 拖动链路一个 alpha 都不写（实测反复移动 60 次窗口 alpha 与像素逐位不变）；真正调低的是 ⌃+滚轮 / ⌃+捏合，而旧闸门只认自家的 mouseDown，系统级拖动（三指拖移 / 拖到别的 App 松手）整段失效；绕法是 `didMove` 观测 + 移动后 0.4s 只拦透明度 + 带来源的透明度日志
 - [系统无 zstd 解码能力](运行时/系统无zstd解码能力.md) — macOS 没有 zstd 解码路径（Compression framework 无该算法 id、无系统 libzstd、libarchive 只是外部程序转发）的实测矩阵；现行做法是随包携带 libzstd 用 dlopen 流式解码（多帧拼接自动续帧），可执行文件降为备选
 
 ---

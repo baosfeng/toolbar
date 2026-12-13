@@ -52,6 +52,7 @@ func runSnipSuites() {
     runPinMenuOrderMoveTests()  // 贴图菜单顺序：分隔线落位 / 上下移动 / 偏好读写不写回
     runPinDragSessionTests()
     runPinScrollAdjustmentTests()  // 滚轮换算：拖动/惯性闸 + 按设备步长 + 钳制
+    runPinAlphaGateTests()  // 透明度准入闸：拖动中拒绝 + 窗口移动后 0.4s 冷却（覆盖系统级拖动）
     runPinZoomAnchorTests()  // 滚轮缩放以鼠标为锚：锚点归一化位置不变 / 缺省锚点仍是窗口中心
     runPinBoardBackgroundTests()  // 棋盘底：含 alpha 才画 + 开关缺键即关
     runSnipFeatureBoundaryTests()  // 截图服务层拆成 NetworkMonitorFeatureSnip：端口注入 / 写盘与选档 / 热键归一化 / 源码边界
