@@ -27,6 +27,7 @@ enum MenuBarStatusRenderer {
                       separator: String,
                       labelStyle: MenuBarLabelStyle,
                       customLabels: [String: String],
+                      symbols: [MenuBarMetric: String] = [:],
                       fontSize: CGFloat = 13) -> NSImage? {
         guard !iconMetrics.isEmpty else { return nil }
         let attributed = makeAttributed(segments: segments,
@@ -35,6 +36,7 @@ enum MenuBarStatusRenderer {
                                         separator: separator,
                                         labelStyle: labelStyle,
                                         customLabels: customLabels,
+                                        symbols: symbols,
                                         fontSize: fontSize)
         let textSize = attributed.size()
         guard textSize.width > 0 else { return nil }
@@ -74,6 +76,7 @@ enum MenuBarStatusRenderer {
                                        separator: String,
                                        labelStyle: MenuBarLabelStyle,
                                        customLabels: [String: String],
+                                       symbols: [MenuBarMetric: String],
                                        fontSize: CGFloat) -> NSAttributedString {
         // menuBarFont 在 6.4 SDK 起返回非可选、6.3 仍返回可选：as 到 Optional 两种 SDK 都无警告
         let font = (NSFont.menuBarFont(ofSize: fontSize) as NSFont?)
@@ -95,7 +98,8 @@ enum MenuBarStatusRenderer {
                                                       metric: segment.metric,
                                                       style: labelStyle,
                                                       customLabels: customLabels),
-               let attachment = iconAttachment(symbol: segment.metric.symbolName, fontSize: fontSize) {
+               let attachment = iconAttachment(symbol: symbols[segment.metric] ?? segment.metric.symbolName,
+                                               fontSize: fontSize) {
                 result.append(NSAttributedString(attachment: attachment))
                 result.append(NSAttributedString(string: MenuBarIconLabel.spacedValue(value),
                                                  attributes: attributes))

@@ -18,7 +18,7 @@ MenuPanel/TokenPaneView 904 5
 MenuPanel/TokenScreenContent 415 3
 NetworkMonitor/AppAssemblyStages 359 3
 NetworkMonitor/AppCoordinator 826 10
-NetworkMonitor/MenuBarManager 509 5
+NetworkMonitor/MenuBarManager 513 5
 NetworkMonitorCore/DatabaseManager 766 6
 NetworkMonitorFeatureBilling/BillingMonitor 615 5
 NetworkMonitorFeatureClipboard/PasteboardWatcher 466 3
@@ -41,6 +41,6 @@ Settings/SettingsWindow 472 2
 Snip/SnipController 1305 7
 Snip/SnipOverlayView 1352 7
 Snip/SnipToolBarView 448 3
-TestRunner/TestSuites 403 8
+TestRunner/TestSuites 384 8
 Token/TokenDerive 705 4
 Transfer/TransferController 383 2

@@ -24,25 +24,33 @@ extension MenuBarManager {
                                  weekTraffic: UInt64) -> Bool {
         let iconMetrics = displayPreferences.iconMetrics
         guard !iconMetrics.isEmpty, layout == .singleLine else { return false }
+        let snapshot = systemMonitor?.snapshot
         let segments = makeStatusSegments(enabled: enabled,
-                                          snapshot: systemMonitor?.snapshot,
+                                          snapshot: snapshot,
                                           todayTraffic: todayTraffic,
                                           weekTraffic: weekTraffic,
                                           tokenTotals: harnessUsage?.snapshot().totals)
+        // 状态型指标（电量 / Wi-Fi）按实时读数换符号：电量 100% 不能画半满电池
+        var symbols: [MenuBarMetric: String] = [:]
+        for metric in iconMetrics {
+            symbols[metric] = MenuBarIconSymbolResolver.symbol(for: metric, snapshot: snapshot)
+        }
         // 内容签名不变就复用上一张图：状态栏每秒刷新，但多数帧数值不变（CPU 36% 不会每帧变）
         let key = Self.iconStatusKey(segments: segments,
                                      iconMetrics: iconMetrics,
                                      prefix: alertPrefix + pausePrefix,
                                      separator: separator,
                                      labelStyle: displayPreferences.labelStyle,
-                                     customLabels: displayPreferences.customLabels)
+                                     customLabels: displayPreferences.customLabels,
+                                     symbols: symbols)
         let image = iconStatusCache.image(for: key) {
             MenuBarStatusRenderer.image(segments: segments,
                                         iconMetrics: iconMetrics,
                                         prefix: alertPrefix + pausePrefix,
                                         separator: separator,
                                         labelStyle: displayPreferences.labelStyle,
-                                        customLabels: displayPreferences.customLabels)
+                                        customLabels: displayPreferences.customLabels,
+                                        symbols: symbols)
         }
         guard let image else { return false }
         let button = statusItem.button
@@ -60,7 +68,8 @@ extension MenuBarManager {
                                      prefix: String,
                                      separator: String,
                                      labelStyle: MenuBarLabelStyle,
-                                     customLabels: [String: String]) -> String {
+                                     customLabels: [String: String],
+                                     symbols: [MenuBarMetric: String]) -> String {
         // 签名口径下沉到 UI 库（纯函数可测）：集合 / 字典的排序规则在那里统一，
         // 这里只做 App 侧类型到纯值的转换。
         MenuBarIconStatusKey.make(
@@ -71,7 +80,8 @@ extension MenuBarManager {
             prefix: prefix,
             separator: separator,
             labelStyle: labelStyle.rawValue,
-            customLabels: customLabels)
+            customLabels: customLabels,
+            symbols: Dictionary(uniqueKeysWithValues: symbols.map { ($0.key.rawValue, $0.value) }))
     }
 
     /// 纯文本路径：先摘掉自绘图标，再写 attributedTitle

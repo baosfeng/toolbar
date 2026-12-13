@@ -157,7 +157,9 @@ public enum MenuBarMetric: String, CaseIterable, Sendable {
         case .diskIO: return "arrow.left.arrow.right"
         case .thermal: return "thermometer.medium"
         case .wifi: return "wifi"
-        case .battery: return "battery.75"
+        // 分类符号（设置页行首）用满格中性电池；菜单栏实际画哪一档由
+        // `MenuBarIconSymbolResolver.batterySymbol` 按实时电量决定（100% 不能画半满电池）
+        case .battery: return "battery.100"
         case .load: return "chart.line.uptrend.xyaxis"
         case .tokenToday: return "chart.bar.fill"
         case .tokenCacheHit: return "bolt.horizontal"

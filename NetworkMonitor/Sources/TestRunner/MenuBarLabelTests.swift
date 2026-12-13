@@ -156,6 +156,26 @@ func runMenuBarLabelTests() {
     assertEqual(MenuBarStatusParts.parts(for: .tokenToday, context: shortLabels), ["T 2.5B"], "短标签档：Token → T")
     assertEqual(MenuBarStatusParts.parts(for: .downSpeed, context: shortLabels), ["↓1.2M"], "箭头符号不受档位影响")
 
+    // 内存压力：菜单栏是中文短词，不再露出枚举 rawValue（英文）
+    let memory = MemorySnapshot(used: 8, total: 16, pressure: .warning,
+                                swapUsed: 0, swapTotal: 0, compressed: 0)
+    let memoryContext = MenuBarStatusContext(downSpeed: 0, upSpeed: 0,
+                                             snapshot: SystemMetricsSnapshot(memory: memory),
+                                             todayTraffic: 0, weekTraffic: 0, tokenTotals: nil,
+                                             unitStyle: .short, numberUnitStyle: .automatic,
+                                             labelStyle: .full)
+    assertEqual(MenuBarStatusParts.parts(for: .memoryPressure, context: memoryContext), ["P 偏高"],
+                "内存压力用中文词（偏高），不是枚举 rawValue")
+    let normalMemory = MemorySnapshot(used: 4, total: 16, pressure: .normal,
+                                      swapUsed: 0, swapTotal: 0, compressed: 0)
+    let normalContext = MenuBarStatusContext(downSpeed: 0, upSpeed: 0,
+                                             snapshot: SystemMetricsSnapshot(memory: normalMemory),
+                                             todayTraffic: 0, weekTraffic: 0, tokenTotals: nil,
+                                             unitStyle: .short, numberUnitStyle: .automatic,
+                                             labelStyle: .full)
+    assertEqual(MenuBarStatusParts.parts(for: .memoryPressure, context: normalContext), ["P 正常"],
+                "正常压力也写中文")
+
     // 取不到值时返回空数组（不给「—」占位）
     assertEqual(MenuBarStatusParts.parts(for: .cpu, context: context), [], "无快照时 CPU 不出片段")
     assertEqual(MenuBarStatusParts.parts(for: .diskIO, context: context), [], "无快照时磁盘 I/O 不出片段")

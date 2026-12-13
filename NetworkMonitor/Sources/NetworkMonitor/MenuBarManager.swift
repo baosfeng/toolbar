@@ -232,6 +232,10 @@ final class MenuBarManager: NSObject {
     // 放宽为 internal：MenuBarManager+DisplayPreferences.swift 在偏好变更后立即重渲染
     @objc func update() {
         monitor.poll()
+        // 日切必须跟菜单栏自己的节拍走：此前只在面板中频刷新里调用 `trafficTracker.update()`，
+        // 用户长期不打开面板时跨天不会归档，`今日流量` 会累加成多天、`本周流量` 与今日恒等。
+        // 实现内部只做一次 `isDate(inSameDayAs:)` 判断，未跨天即刻返回，1 秒一次无成本。
+        trafficTracker.update()
         let enabled = displayPreferences.enabledMetrics
         // 本周流量要读近 7 日日志，只在启用该指标时才算（不白跑存储读取）
         let weekTraffic = enabled.contains(.weekTraffic)

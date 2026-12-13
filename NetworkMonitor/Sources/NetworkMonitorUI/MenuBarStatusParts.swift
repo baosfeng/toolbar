@@ -32,7 +32,7 @@ public enum MenuBarStatusParts {
             return [label(metric, context) + percent(Double(mem.used) / Double(mem.total))]
         case .memoryPressure:
             guard let mem = context.snapshot?.memory else { return [] }
-            return [label(metric, context) + mem.pressure.rawValue]
+            return [label(metric, context) + Self.pressureText(mem.pressure)]
         case .diskFree:
             guard let disk = context.snapshot?.disk else { return [] }
             let free = Double(disk.total - disk.used) / 1_073_741_824
@@ -99,6 +99,19 @@ public enum MenuBarStatusParts {
 
     private static func percent(_ fraction: Double) -> String {
         String(Int((fraction * 100).rounded())) + "%"
+    }
+
+    /// 内存压力档 → 菜单栏文案
+    ///
+    /// 面板里压力是「颜色徽标」不写字，菜单栏是纯文本只能自己给词；
+    /// 直接拼 rawValue 会在中文状态栏里露出 `P normal` / `P warning`，
+    /// 既不是中文、也和面板的语义色对不上。
+    private static func pressureText(_ pressure: MemoryPressureLevel) -> String {
+        switch pressure {
+        case .normal: return "正常"
+        case .warning: return "偏高"
+        case .critical: return "紧张"
+        }
     }
 }
 

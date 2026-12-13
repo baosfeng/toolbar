@@ -43,4 +43,27 @@ func runMenuBarMetricIconTests() {
         assertEqual(MenuBarIconPolicy.decode(MenuBarIconPolicy.encode(sample, all: all), all: all) == sample,
                     true, "编码再解码回到原值（\(sample.count) 项）")
     }
+
+    // MARK: 状态型图标（电量 / Wi-Fi）按实时读数换符号
+    //
+    // 用户报的「电量与实际对不上」：分类符号曾恒为 battery.75，电量 100% 也画半满电池。
+    // 现在菜单栏走 `MenuBarIconSymbolResolver`，分类符号只留给设置页行首。
+    assertEqual(MenuBarMetric.battery.symbolName, "battery.100", "电量分类符号用满格，不再暗示 75%")
+    assertEqual(MenuBarIconSymbolResolver.batterySymbol(nil), "battery.100", "电量不可得回落中性满格")
+    assertEqual(MenuBarIconSymbolResolver.batterySymbol(BatterySnapshot(percentage: 1.0)), "battery.100", "100% → 满格")
+    assertEqual(MenuBarIconSymbolResolver.batterySymbol(BatterySnapshot(percentage: 0.80)), "battery.75", "80% → 75 档")
+    assertEqual(MenuBarIconSymbolResolver.batterySymbol(BatterySnapshot(percentage: 0.50)), "battery.50", "50% → 50 档")
+    assertEqual(MenuBarIconSymbolResolver.batterySymbol(BatterySnapshot(percentage: 0.20)), "battery.25", "20% → 25 档")
+    assertEqual(MenuBarIconSymbolResolver.batterySymbol(BatterySnapshot(percentage: 0.05)), "battery.0", "5% → 空电池")
+    assertEqual(MenuBarIconSymbolResolver.batterySymbol(BatterySnapshot(percentage: 1.0, isCharging: true)),
+                "battery.100.bolt", "充电 → 闪电电池")
+    assertEqual(MenuBarIconSymbolResolver.wifiSymbol(nil), "wifi.slash", "无链路 → 斜杠 Wi-Fi")
+    assertEqual(MenuBarIconSymbolResolver.wifiSymbol(WiFiLinkSnapshot(rssiDBm: -85)),
+                "wifi.exclamationmark", "弱信号 → 感叹号")
+    assertEqual(MenuBarIconSymbolResolver.wifiSymbol(WiFiLinkSnapshot(rssiDBm: -55)), "wifi", "正常信号 → wifi")
+    for symbol in ["battery.0", "battery.25", "battery.50", "battery.75", "battery.100",
+                   "battery.100.bolt", "wifi.slash", "wifi.exclamationmark"] {
+        assertEqual(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil,
+                    true, "符号可解析：\(symbol)")
+    }
 }

@@ -32,13 +32,18 @@ public enum MenuBarIconStatusKey {
                             prefix: String,
                             separator: String,
                             labelStyle: String,
-                            customLabels: [String: String]) -> String {
+                            customLabels: [String: String],
+                            symbols: [String: String] = [:]) -> String {
         var parts: [String] = []
-        parts.reserveCapacity(segments.count + 5)
+        parts.reserveCapacity(segments.count + 6)
         for segment in segments {
             parts.append(segment.metricID + "=" + segment.text)
         }
         parts.append("icons:" + iconMetricIDs.sorted().joined(separator: ","))
+        // 状态型图标（电量 / Wi-Fi）会随实时读数换符号：同一段文本、换一枚符号
+        // （如 100% 充满 → 插电）也必须重建，否则菜单栏会停在上一张图。
+        let symbolKeys = symbols.keys.sorted().map { $0 + "=" + (symbols[$0] ?? "") }
+        parts.append("symbols:" + symbolKeys.joined(separator: ","))
         parts.append("prefix:" + prefix)
         parts.append("sep:" + separator)
         parts.append("style:" + labelStyle)

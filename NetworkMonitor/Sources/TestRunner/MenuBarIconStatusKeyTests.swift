@@ -18,13 +18,15 @@ private func iconKey(segments: [MenuBarIconStatusKey.Segment],
                      prefix: String = "",
                      separator: String = " ",
                      style: String = "full",
-                     labels: [String: String] = [:]) -> String {
+                     labels: [String: String] = [:],
+                     symbols: [String: String] = [:]) -> String {
     MenuBarIconStatusKey.make(segments: segments,
                               iconMetricIDs: icons,
                               prefix: prefix,
                               separator: separator,
                               labelStyle: style,
-                              customLabels: labels)
+                              customLabels: labels,
+                              symbols: symbols)
 }
 
 private func testIconStatusKeyStable() {
@@ -55,6 +57,13 @@ private func testIconStatusKeyChanges() {
                                labels: ["cpu": "处理器"])
     assertEqual(base == labelChanged, false, "自定义标签变化必须换签名")
 
+    // 状态型图标：文本不变、符号变（如 100% 充满 → 插电）也必须重建，否则菜单栏停在旧图
+    let symbolChanged = iconKey(segments: [MenuBarIconStatusKey.Segment(metricID: "battery", text: "BAT 100%")],
+                                symbols: ["battery": "battery.75"])
+    let symbolCharging = iconKey(segments: [MenuBarIconStatusKey.Segment(metricID: "battery", text: "BAT 100%")],
+                                 symbols: ["battery": "battery.100.bolt"])
+    assertEqual(symbolChanged == symbolCharging, false, "状态符号变化必须换签名")
+
     // 段顺序决定像素顺序：顺序变了必须重建
     let two = [MenuBarIconStatusKey.Segment(metricID: "cpu", text: "36%"),
                MenuBarIconStatusKey.Segment(metricID: "memory", text: "61%")]
@@ -74,4 +83,9 @@ private func testIconStatusKeyOrderInsensitiveCollections() {
     assertEqual(iconKey(segments: segments, labels: ["cpu": "处理", "memory": "内存"]),
                 iconKey(segments: segments, labels: ["memory": "内存", "cpu": "处理"]),
                 "自定义标签字典顺序不影响签名")
+
+    // 符号表同理
+    assertEqual(iconKey(segments: segments, symbols: ["cpu": "cpu", "memory": "memorychip"]),
+                iconKey(segments: segments, symbols: ["memory": "memorychip", "cpu": "cpu"]),
+                "符号字典顺序不影响签名")
 }
